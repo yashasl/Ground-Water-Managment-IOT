@@ -19,4 +19,4 @@ The firmware is expected to:
 
 ## Status
 
-No firmware source code is included in this repository. Firmware will be integrated later.
+This directory contains the agreed ESP-IDF project layout as empty placeholders only. No firmware implementation has been written. Firmware will be developed and integrated separately.
