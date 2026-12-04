@@ -6,8 +6,8 @@ const allowanceRoutes = require('./allowanceRoutes');
 const penaltyRoutes = require('./penaltyRoutes');
 const paymentRoutes = require('./paymentRoutes');
 const deviceRoutes = require('./deviceRoutes');
+const dashboardRoutes = require('./dashboardRoutes');
 const adminRoutes = require('./adminRoutes');
-const webhookRoutes = require('./webhookRoutes');
 
 const router = express.Router();
 
@@ -29,7 +29,7 @@ router.use('/allowances', allowanceRoutes);
 router.use('/penalties', penaltyRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/devices', deviceRoutes);
+router.use('/dashboard', dashboardRoutes);
 router.use('/admin', adminRoutes);
-router.use('/webhooks', webhookRoutes);
 
 module.exports = router;

@@ -1,0 +1,265 @@
+const deviceModel = require('../models/deviceModel');
+const waterService = require('./waterService');
+const pumpControlService = require('./pumpControlService');
+const mqttConfig = require('../config/mqtt');
+const logger = require('../utils/logger');
+const AppError = require('../utils/AppError');
+
+const topicParts = (topic) => {
+  const prefix = mqttConfig.prefix;
+  if (!topic.startsWith(`${prefix}/`)) {
+    return null;
+  }
+
+  const parts = topic.split('/');
+  if (parts.length !== 3) {
+    return null;
+  }
+
+  const [, deviceIdentifier, channel] = parts;
+  if (!deviceIdentifier || !['telemetry', 'status', 'ack'].includes(channel)) {
+    return null;
+  }
+
+  return { deviceIdentifier, channel };
+};
+
+const numberOrUndefined = (value) => {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+const validateTelemetryPayload = (payload, topicDeviceIdentifier) => {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new AppError('Telemetry payload must be a JSON object.', 400, 'INVALID_TELEMETRY');
+  }
+
+  const deviceIdentifier = payload.deviceId || payload.device_id || topicDeviceIdentifier;
+  if (!deviceIdentifier || typeof deviceIdentifier !== 'string') {
+    throw new AppError('Telemetry device ID is required.', 400, 'INVALID_TELEMETRY');
+  }
+
+  if (topicDeviceIdentifier && deviceIdentifier !== topicDeviceIdentifier) {
+    throw new AppError('Telemetry device ID does not match the topic.', 400, 'DEVICE_ID_MISMATCH');
+  }
+
+  const deltaLitres = numberOrUndefined(payload.deltaLitres ?? payload.delta_litres);
+  if (deltaLitres === undefined || deltaLitres < 0) {
+    throw new AppError('Telemetry delta litres must be a non-negative number.', 400, 'INVALID_TELEMETRY');
+  }
+
+  const sequenceNumber = numberOrUndefined(payload.sequenceNumber ?? payload.sequence_number);
+  if (sequenceNumber !== undefined && (!Number.isInteger(sequenceNumber) || sequenceNumber < 0)) {
+    throw new AppError('Telemetry sequence number must be a non-negative integer.', 400, 'INVALID_TELEMETRY');
+  }
+
+  let eventId = payload.eventId || payload.event_id;
+  if (!eventId) {
+    if (sequenceNumber === undefined) {
+      throw new AppError('Telemetry event ID or sequence number is required.', 400, 'INVALID_TELEMETRY');
+    }
+    eventId = `${deviceIdentifier}-${sequenceNumber}`;
+  }
+
+  if (typeof eventId !== 'string' || eventId.length < 1 || eventId.length > 128) {
+    throw new AppError('Telemetry event ID is invalid.', 400, 'INVALID_TELEMETRY');
+  }
+
+  const cumulativeLitres = numberOrUndefined(payload.cumulativeLitres ?? payload.cumulative_litres ?? payload.totalLitres);
+  if (cumulativeLitres !== undefined && cumulativeLitres < 0) {
+    throw new AppError('Cumulative litres must be non-negative.', 400, 'INVALID_TELEMETRY');
+  }
+
+  const rawTimestamp = payload.deviceTimestamp || payload.device_timestamp || payload.timestamp;
+  const deviceTimestamp = rawTimestamp ? new Date(rawTimestamp) : new Date();
+  if (Number.isNaN(deviceTimestamp.getTime())) {
+    throw new AppError('Telemetry timestamp is invalid.', 400, 'INVALID_TELEMETRY');
+  }
+
+  return {
+    deviceIdentifier,
+    eventId,
+    sequenceNumber,
+    deltaLitres,
+    cumulativeLitres,
+    deviceTimestamp: deviceTimestamp.toISOString(),
+  };
+};
+
+const handleTelemetry = async (topicDeviceIdentifier, payload) => {
+  const telemetry = validateTelemetryPayload(payload, topicDeviceIdentifier);
+  const device = await deviceModel.getDeviceByIdentifier(telemetry.deviceIdentifier);
+
+  if (!device) {
+    logger.warn('Rejected telemetry from an unregistered device.', {
+      deviceIdentifier: telemetry.deviceIdentifier,
+    });
+    return { accepted: false, reason: 'UNREGISTERED_DEVICE' };
+  }
+
+  const reading = await waterService.ingestReading({
+    deviceId: device.id,
+    userId: device.user_id,
+    eventId: telemetry.eventId,
+    sequenceNumber: telemetry.sequenceNumber,
+    deltaLitres: telemetry.deltaLitres,
+    cumulativeLitres: telemetry.cumulativeLitres,
+    deviceTimestamp: telemetry.deviceTimestamp,
+    trusted: true,
+  });
+
+  return {
+    accepted: true,
+    duplicate: Boolean(reading.is_duplicate),
+    reading,
+    device: {
+      id: device.id,
+      deviceIdentifier: device.device_identifier,
+    },
+  };
+};
+
+const normalizePumpState = (value) => {
+  if (!value) {
+    return undefined;
+  }
+  const normalized = String(value).toLowerCase();
+  if (['allowed', 'on', 'running', 'authorized', 'true'].includes(normalized)) {
+    return 'allowed';
+  }
+  if (['restricted', 'off', 'stopped', 'revoked', 'false'].includes(normalized)) {
+    return 'restricted';
+  }
+  if (normalized === 'unknown') {
+    return 'unknown';
+  }
+  return undefined;
+};
+
+const assertPayloadObject = (payload, errorCode) => {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new AppError('MQTT payload must be a JSON object.', 400, errorCode);
+  }
+};
+
+const handleStatus = async (topicDeviceIdentifier, payload) => {
+  assertPayloadObject(payload, 'INVALID_DEVICE_STATUS');
+
+  const device = await deviceModel.getDeviceByIdentifier(topicDeviceIdentifier);
+  if (!device) {
+    logger.warn('Rejected status from an unregistered device.', {
+      deviceIdentifier: topicDeviceIdentifier,
+    });
+    return { accepted: false, reason: 'UNREGISTERED_DEVICE' };
+  }
+
+  const connectionStatus = payload.status || payload.connectionStatus || payload.connection_status;
+  const rawConnectionStatus = connectionStatus === undefined ? 'online' : String(connectionStatus).toLowerCase();
+  if (!['online', 'offline', 'unknown'].includes(rawConnectionStatus)) {
+    throw new AppError(
+      'Status connection value must be online, offline, or unknown.',
+      400,
+      'INVALID_DEVICE_STATUS',
+    );
+  }
+
+  const rawPumpState = payload.pumpState ?? payload.pump_state ?? payload.pump;
+  const pumpState = normalizePumpState(rawPumpState);
+  if (rawPumpState !== undefined && pumpState === undefined) {
+    throw new AppError('Status pump value is invalid.', 400, 'INVALID_DEVICE_STATUS');
+  }
+
+  const firmwareVersion = payload.firmwareVersion || payload.firmware_version || payload.firmware;
+  const rawError = payload.error ?? payload.lastError ?? payload.last_error ?? null;
+  const lastError =
+    rawError === null || rawError === undefined
+      ? null
+      : String(rawError).slice(0, 2000);
+
+  await deviceModel.updateDeviceStatus(device.id, {
+    connectionStatus: rawConnectionStatus,
+    lastSeen: new Date().toISOString(),
+    ...(pumpState ? { pumpState } : {}),
+    ...(firmwareVersion ? { firmwareVersion: String(firmwareVersion).slice(0, 32) } : {}),
+    lastError,
+    lastStatus: payload,
+  });
+
+  const commandId = payload.commandId || payload.command_id;
+  const acknowledgementStatus =
+    payload.acknowledgementStatus || payload.acknowledgement_status || payload.ackStatus || payload.ack_status;
+
+  if (commandId && acknowledgementStatus) {
+    try {
+      await pumpControlService.acknowledgeCommand(commandId, {
+        acknowledgementStatus: String(acknowledgementStatus).toLowerCase(),
+        deviceId: device.id,
+      });
+    } catch (error) {
+      logger.warn('Device status acknowledgement could not be applied.', {
+        commandId,
+        message: error.message,
+      });
+    }
+  }
+
+  return { accepted: true, deviceId: device.id };
+};
+
+const handleAck = async (topicDeviceIdentifier, payload) => {
+  assertPayloadObject(payload, 'INVALID_ACKNOWLEDGEMENT');
+
+  const device = await deviceModel.getDeviceByIdentifier(topicDeviceIdentifier);
+  if (!device) {
+    logger.warn('Rejected acknowledgement from an unregistered device.', {
+      deviceIdentifier: topicDeviceIdentifier,
+    });
+    return { accepted: false, reason: 'UNREGISTERED_DEVICE' };
+  }
+
+  const commandId = payload.commandId || payload.command_id;
+  const acknowledgementStatus =
+    payload.status || payload.acknowledgementStatus || payload.acknowledgement_status || payload.ackStatus;
+
+  if (!commandId || !acknowledgementStatus) {
+    throw new AppError('Acknowledgement requires commandId and status.', 400, 'INVALID_ACKNOWLEDGEMENT');
+  }
+
+  const command = await pumpControlService.acknowledgeCommand(commandId, {
+    acknowledgementStatus: String(acknowledgementStatus).toLowerCase(),
+    deviceId: device.id,
+  });
+
+  return { accepted: true, command };
+};
+
+const handleMessage = async (topic, payload) => {
+  const parsedTopic = topicParts(topic);
+  if (!parsedTopic) {
+    logger.warn('Ignored MQTT message on an unsupported topic.', { topic });
+    return null;
+  }
+
+  if (parsedTopic.channel === 'telemetry') {
+    return handleTelemetry(parsedTopic.deviceIdentifier, payload);
+  }
+
+  if (parsedTopic.channel === 'status') {
+    return handleStatus(parsedTopic.deviceIdentifier, payload);
+  }
+
+  return handleAck(parsedTopic.deviceIdentifier, payload);
+};
+
+module.exports = {
+  topicParts,
+  validateTelemetryPayload,
+  handleTelemetry,
+  handleStatus,
+  handleAck,
+  handleMessage,
+  normalizePumpState,
+};

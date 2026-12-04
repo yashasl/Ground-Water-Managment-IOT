@@ -72,7 +72,7 @@ const WaterHistory = () => {
     URL.revokeObjectURL(url);
   };
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <div className="page">
         <Loader label="Loading water usage history..." />
@@ -89,9 +89,17 @@ const WaterHistory = () => {
           </span>
           <div>
             <strong>Unable to load water history</strong>
-            <p>Please refresh the page and try again.</p>
+            <p>{error.response?.data?.message || error.message || 'Please refresh the page and try again.'}</p>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="page">
+        <EmptyState title="No water history yet" message="Meter readings will appear after the device sends telemetry." />
       </div>
     );
   }

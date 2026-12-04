@@ -1,23 +1,59 @@
 const app = require('./app');
-const { config } = require('./config/env');
+const { config, integrationStatus } = require('./config/env');
 const { testConnection, closePool } = require('./config/db');
+const mqttIngestionService = require('./services/mqttIngestionService');
+const deviceMonitorService = require('./services/deviceMonitorService');
 const logger = require('./utils/logger');
 
 let server = null;
 
+const logIntegrationWarnings = () => {
+  if (integrationStatus.mqtt.warning) {
+    logger.warn(integrationStatus.mqtt.warning);
+  }
+  if (integrationStatus.razorpay.warning) {
+    logger.warn(integrationStatus.razorpay.warning);
+  }
+  if (integrationStatus.razorpay.configured && integrationStatus.razorpay.testMode) {
+    logger.info('Razorpay is running in TEST mode.');
+  }
+};
+
 const start = async () => {
   const connection = await testConnection();
-  logger.info('PostgreSQL connection established.', {
+  logger.info('SQLite database connection established.', {
     connectedAt: connection.connected_at,
+    sqliteVersion: connection.sqlite_version,
+    databasePath: connection.database_path,
   });
+
+  logIntegrationWarnings();
 
   server = app.listen(config.port, () => {
     logger.info(`API listening on port ${config.port} in ${config.nodeEnv} mode.`);
   });
+
+  deviceMonitorService.start();
+
+  try {
+    await mqttIngestionService.start();
+  } catch (error) {
+    logger.error('MQTT startup failed; the HTTP API will continue running.', {
+      message: error.message,
+    });
+  }
 };
 
 const shutdown = async (signal) => {
   logger.info(`Received ${signal}. Shutting down.`);
+
+  try {
+    await mqttIngestionService.stop();
+  } catch (error) {
+    logger.warn('MQTT shutdown failed.', { message: error.message });
+  }
+
+  deviceMonitorService.stop();
 
   if (server) {
     await new Promise((resolve) => server.close(resolve));
@@ -41,20 +77,14 @@ process.on('SIGTERM', () => {
   });
 });
 
-process.on('unhandledRejection', (reason) => {
-  logger.error('Unhandled promise rejection', { reason });
-});
-
-process.on('uncaughtException', (error) => {
-  logger.error('Uncaught exception', { message: error.message, stack: error.stack });
-  shutdown('uncaughtException').catch(() => process.exit(1));
-});
-
-if (require.main === module) {
-  start().catch((error) => {
-    logger.error('Failed to start API', { message: error.message, stack: error.stack });
-    process.exit(1);
+process.on('unhandledRejection', (error) => {
+  logger.error('Unhandled promise rejection.', {
+    message: error?.message || String(error),
+    stack: error?.stack,
   });
-}
+});
 
-module.exports = { start };
+start().catch((error) => {
+  logger.error('Server failed to start', { message: error.message, stack: error.stack });
+  process.exit(1);
+});

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { BarChart3, Download, Droplets, TrendingUp, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, BarChart3, Download, Droplets, TrendingUp, Users, Wallet } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import Loader from '../../components/common/Loader';
@@ -26,6 +26,7 @@ const CurrencyTooltip = ({ active, payload }) => {
 const Reports = () => {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -35,6 +36,15 @@ const Reports = () => {
       .then((result) => {
         if (active) {
           setReport(result);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load network reports.',
+          );
         }
       })
       .finally(() => {
@@ -65,7 +75,31 @@ const Reports = () => {
     URL.revokeObjectURL(url);
   };
 
-  if (loading || !report) {
+  if (loading) {
+    return (
+      <div className="page">
+        <Loader label="Preparing reports..." />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="page">
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Reports unavailable</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!report) {
     return (
       <div className="page">
         <Loader label="Preparing reports..." />
@@ -164,7 +198,7 @@ const Reports = () => {
           </div>
           <div className="distribution">
             {statusDistribution.map((item) => {
-              const percentage = Math.round((item.value / totalDevices) * 100);
+              const percentage = totalDevices > 0 ? Math.round((item.value / totalDevices) * 100) : 0;
 
               return (
                 <div className="distribution-row" key={item.name}>

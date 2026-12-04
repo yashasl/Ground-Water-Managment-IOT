@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { demoAccounts } from '../../data/mockData';
+import { demoMode } from '../../utils/withMockFallback';
 
 const Login = () => {
   const { login, loginDemo } = useAuth();
@@ -128,16 +129,16 @@ const Login = () => {
 
           <div className="auth-brand-stats">
             <div>
-              <strong>128</strong>
-              <span>Households</span>
+              <strong>MQTT</strong>
+              <span>Device telemetry</span>
             </div>
             <div>
-              <strong>134</strong>
-              <span>Devices</span>
+              <strong>Razorpay</strong>
+              <span>Verified payments</span>
             </div>
             <div>
-              <strong>8.6L</strong>
-              <span>Litres tracked</span>
+              <strong>JWT</strong>
+              <span>Signed access</span>
             </div>
           </div>
         </div>
@@ -155,7 +156,7 @@ const Login = () => {
           <div className="auth-heading">
             <span className="badge badge-info">Secure sign in</span>
             <h2>Welcome back</h2>
-            <p>Use your account or open a demo workspace to explore the interface.</p>
+            <p>{demoMode ? 'Use your account or open a demo workspace to explore the interface.' : 'Use your registered household or administrator account.'}</p>
           </div>
 
           {serverError ? (
@@ -227,38 +228,46 @@ const Login = () => {
             </button>
           </form>
 
-          <div className="auth-divider">
-            <span>or open a demo workspace</span>
-          </div>
+          {demoMode ? (
+            <>
+              <div className="auth-divider">
+                <span>or open a demo workspace</span>
+              </div>
 
-          <div className="demo-account-grid">
-            <button type="button" className="demo-account" onClick={() => handleDemo('user')}>
-              <span className="demo-account-icon">
-                <UserRound size={18} />
-              </span>
-              <span>
-                <strong>Resident demo</strong>
-                <small>{demoAccounts.user.email}</small>
-                <small>Password: {demoAccounts.user.password}</small>
-              </span>
-            </button>
-            <button type="button" className="demo-account" onClick={() => handleDemo('admin')}>
-              <span className="demo-account-icon demo-account-icon-admin">
-                <ShieldCheck size={18} />
-              </span>
-              <span>
-                <strong>Admin demo</strong>
-                <small>{demoAccounts.admin.email}</small>
-                <small>Password: {demoAccounts.admin.password}</small>
-              </span>
-            </button>
-          </div>
+              <div className="demo-account-grid">
+                <button type="button" className="demo-account" onClick={() => handleDemo('user')}>
+                  <span className="demo-account-icon">
+                    <UserRound size={18} />
+                  </span>
+                  <span>
+                    <strong>Resident demo</strong>
+                    <small>{demoAccounts.user.email}</small>
+                    <small>Password: {demoAccounts.user.password}</small>
+                  </span>
+                </button>
+                <button type="button" className="demo-account" onClick={() => handleDemo('admin')}>
+                  <span className="demo-account-icon demo-account-icon-admin">
+                    <ShieldCheck size={18} />
+                  </span>
+                  <span>
+                    <strong>Admin demo</strong>
+                    <small>{demoAccounts.admin.email}</small>
+                    <small>Password: {demoAccounts.admin.password}</small>
+                  </span>
+                </button>
+              </div>
+            </>
+          ) : null}
 
           <p className="auth-switch">
             New household? <Link to="/register">Create an account</Link>
           </p>
         </div>
-        <p className="auth-legal">Demo environment · No real payments, pump commands, or water data are processed.</p>
+        <p className="auth-legal">
+          {demoMode
+            ? 'Demo environment · Mock data is enabled. No real payments or pump commands are processed.'
+            : 'Secure environment · Razorpay payments are verified by the backend and pump commands are backend-authoritative.'}
+        </p>
       </section>
     </div>
   );

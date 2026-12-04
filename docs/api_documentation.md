@@ -1,29 +1,19 @@
 # API Documentation
 
-This document covers the backend foundation implemented in Phase 3. Later modules for water usage, allowances, penalties, devices, pump commands, Razorpay, and MQTT are planned for subsequent phases.
+The Express API exposes the water-monitoring, allowance, penalty, payment,
+device, dashboard, and administration flows.
 
-## Base URL
+- Base URL: `http://localhost:5000`
+- API prefix: `/api`
+- Public health: `/health` and `/api/health`
+- Authentication: `Authorization: Bearer <jwt>`
+- Content type: `application/json`
 
-Local development:
+Integration-specific details are in
+[mqtt-integration.md](./mqtt-integration.md) and
+[razorpay-integration.md](./razorpay-integration.md).
 
-```
-http://localhost:5000
-```
-
-API prefix: `/api`  
-Root health: `/health`
-
-## Authentication
-
-Authorization header for protected routes:
-
-```
-Authorization: Bearer <access_token>
-```
-
-Tokens are signed JWTs issued during registration or login.
-
-## Response Envelope
+## Response envelope
 
 Successful responses:
 
@@ -35,7 +25,7 @@ Successful responses:
 }
 ```
 
-Error responses:
+Errors:
 
 ```json
 {
@@ -45,336 +35,286 @@ Error responses:
 }
 ```
 
-Validation errors:
+Validation errors include `details` entries with the field, message, and
+location. Common HTTP statuses are `400` (invalid input), `401` (missing/expired
+JWT), `403` (administrator required), `404`, `409` (state conflict such as an
+already-paid penalty or restricted pump), `429` (rate limited), and `503`
+(integration not configured).
+
+## Authentication
+
+### POST `/api/auth/register`
+
+Creates a resident account. Public and rate limited.
 
 ```json
 {
-  "success": false,
-  "message": "Request validation failed.",
-  "code": "VALIDATION_ERROR",
-  "details": [
-    {
-      "field": "email",
-      "message": "Enter a valid email address.",
-      "location": "body"
-    }
-  ]
+  "name": "Asha Rao",
+  "email": "asha@example.com",
+  "password": "a-strong-password",
+  "phone": "+91 9876543210",
+  "address": "12 Lake Road"
 }
 ```
 
-## Endpoints
+Returns the user and a JWT.
 
-### GET /health
-
-Public health check.
-
-Response:
+### POST `/api/auth/login`
 
 ```json
 {
-  "success": true,
-  "message": "API is running.",
-  "data": {
-    "status": "ok",
-    "timestamp": "2026-12-03T08:51:50.916Z"
-  }
+  "email": "asha@example.com",
+  "password": "a-strong-password"
 }
 ```
 
-### POST /api/auth/register
+Returns the user and a JWT.
 
-Creates a new resident account. Required fields: `name`, `email`, `password`, `role`.
+### GET `/api/auth/me`
 
-- `name`: 2 to 120 characters.
-- `email`: valid email address.
-- `password`: 8 to 72 characters, must include uppercase and number.
-- `role`: `resident` or `admin`.
+Returns the authenticated user.
 
-Response `201`:
+### GET `/api/users/profile`
+
+Returns the current profile.
+
+### PUT `/api/users/profile`
+
+Updates name, phone, and/or address. Email and role changes are not accepted
+through this route.
+
+## Water usage
+
+All routes require a resident JWT. Administrators can use dashboard/admin
+routes instead of impersonating a resident.
+
+### GET `/api/water/summary`
+
+Optional query: `month`, `year`.
+
+Returns current-cycle consumed, allowance, remaining, percentage, excess,
+average daily use, projection, reading count, and period labels.
+
+### GET `/api/water/history`
+
+Query: `start_date`, `end_date` (ISO 8601), `limit`, `offset`.
+
+Returns readings, daily aggregates, weekly aggregates, monthly aggregates, and
+the current usage summary.
+
+### GET `/api/water/readings`
+
+Query: `device_id` (optional), date range, limit, offset.
+
+Returns raw readings for the authenticated household. A device ID must belong to
+that household.
+
+### POST `/api/water/readings`
+
+Records a reading from a signed-in resident's own device. The normal device path
+is MQTT; this endpoint is useful for simulators and local integration tests.
 
 ```json
 {
-  "success": true,
-  "message": "User registered successfully.",
-  "data": {
-    "user": {
-      "id": "uuid",
-      "name": "Aarav Sharma",
-      "email": "aarav@example.com",
-      "role": "resident",
-      "account_status": "active",
-      "created_at": "..."
-    },
-    "token": "jwt_access_token"
-  }
+  "device_id": "11111111-1111-4111-8111-111111111111",
+  "event_id": "GW-ESP32-001-1042",
+  "sequence_number": 1042,
+  "delta_litres": 2.45,
+  "cumulative_litres": 84213.2,
+  "device_timestamp": "2026-12-04T10:15:30.000Z"
 }
 ```
 
-### POST /api/auth/login
+A unique event ID is deduplicated. The household is verified from the device
+ownership; a request cannot record against another household.
 
-Authenticates a resident or administrator. Required fields: `email`, `password`.
+## Allowances and penalties
 
-Response `200`:
+### GET `/api/allowances` (administrator)
 
-```json
-{
-  "success": true,
-  "message": "Login successful.",
-  "data": {
-    "user": {
-      "id": "uuid",
-      "name": "System Administrator",
-      "email": "admin@groundwater.local",
-      "role": "admin",
-      "account_status": "active"
-    },
-    "token": "jwt_access_token"
-  }
-}
-```
+Lists allowances. Optional `user_id`, `limit`, `offset`.
 
-Error `401`:
+### GET `/api/allowances/current` (administrator)
+
+Requires `user_id` query; optional `month`, `year`. Returns the applicable
+allowance for that household and period.
+
+### PUT `/api/allowances/:userId` (administrator)
 
 ```json
 {
-  "success": false,
-  "message": "Invalid email or password.",
-  "code": "INVALID_CREDENTIALS"
-}
-```
-
-### GET /api/auth/me
-
-Returns the current authenticated user. Requires `Authorization: Bearer <token>`.
-
-Response `200`:
-
-```json
-{
-  "success": true,
-  "message": "Authenticated user retrieved.",
-  "data": {
-    "user": {
-      "id": "uuid",
-      "name": "Aarav Sharma",
-      "email": "aarav@example.com",
-      "phone": "+91 90000 00000",
-      "address": "Block A, House 4",
-      "role": "resident",
-      "account_status": "active",
-      "created_at": "...",
-      "updated_at": "..."
-    }
-  }
-}
-```
-
-Error `401` when missing or invalid token:
-
-```json
-{
-  "success": false,
-  "message": "Authentication required.",
-  "code": "AUTH_REQUIRED"
-}
-```
-
-### GET /api/users/profile
-
-Returns the authenticated user's profile. Equivalent to `/api/auth/me` for the current user.
-
-### PUT /api/users/profile
-
-Updates `name`, `phone`, and `address`. Requires `Authorization: Bearer <token>`.
-
-Request:
-
-```json
-{
-  "name": "Aarav Sharma",
-  "phone": "+91 90000 00000",
-  "address": "Block A, House 4"
-}
-```
-
-Response `200`:
-
-```json
-{
-  "success": true,
-  "message": "Profile updated successfully.",
-  "data": {
-    "user": {
-      "id": "uuid",
-      "name": "Aarav Sharma",
-      "email": "aarav@example.com",
-      "phone": "+91 90000 00000",
-      "address": "Block A, House 4",
-      "role": "resident",
-      "account_status": "active",
-      "updated_at": "..."
-    }
-  }
-}
-```
-
-## Error Codes
-
-| Code | Meaning |
-| --- | --- |
-| `INVALID_CREDENTIALS` | Email or password is wrong. |
-| `AUTH_REQUIRED` | Missing or invalid bearer token. |
-| `FORBIDDEN` | Authenticated but not authorized for the route. |
-| `VALIDATION_ERROR` | Request body failed schema validation. |
-| `USER_NOT_FOUND` | Requested user does not exist. |
-| `EMAIL_ALREADY_EXISTS` | Registration email is already registered. |
-
-## Phase 4 Endpoints
-
-### Water usage
-
-| Method | Endpoint | Auth | Purpose |
-| ------ | -------- | ---- | ------- |
-| GET | `/api/water/summary` | Bearer | Current billing-cycle summary for the resident |
-| GET | `/api/water/history` | Bearer | Readings and daily usage history with optional date range |
-| GET | `/api/water/readings` | Bearer | Paginated readings for the current user |
-| POST | `/api/water/readings` | Bearer | Record a water reading (deduplicated by `event_id`) |
-
-Reading ingestion body:
-
-```json
-{
-  "device_id": "uuid",
-  "event_id": "optional_unique_event_id",
-  "sequence_number": 1,
-  "delta_litres": 810,
-  "cumulative_litres": 810,
-  "device_timestamp": "2026-12-03T09:42:00Z"
-}
-```
-
-### Allowances (administrator)
-
-| Method | Endpoint | Auth | Purpose |
-| ------ | -------- | ---- | ------- |
-| GET | `/api/allowances` | Bearer + admin | List allowances with optional `user_id` |
-| GET | `/api/allowances/current` | Bearer | Current allowance for the signed-in resident |
-| PUT | `/api/allowances/:userId` | Bearer + admin | Create or update a household allowance for a period |
-
-Allowance body:
-
-```json
-{
-  "monthly_allowance_litres": 10000,
+  "monthly_allowance_litres": 12000,
   "penalty_rate_per_litre": 0.05,
-  "warning_threshold_percent": 80,
+  "warning_threshold_percent": 90,
   "effective_month": 12,
   "effective_year": 2026
 }
 ```
 
-### Penalties
+Updates the allowance, recalculates the current-period penalty, and re-evaluates
+pump access.
 
-| Method | Endpoint | Auth | Purpose |
-| ------ | -------- | ---- | ------- |
-| GET | `/api/penalties` | Bearer | Resident penalties, optional `status` filter |
-| GET | `/api/penalties/:id` | Bearer | Penalty detail |
-| POST | `/api/penalties/generate` | Bearer + admin | Generate a penalty for a user and billing period |
-| PUT | `/api/penalties/:id/pay` | Bearer + admin | Mark a penalty paid |
-| PUT | `/api/penalties/:id/waive` | Bearer + admin | Waive a penalty |
+### GET `/api/penalties`
 
-Generate body:
+Resident's penalty records. Optional `status`, `limit`, `offset`.
+
+### GET `/api/penalties/:id`
+
+A resident can view only their own penalty; administrators can view any.
+
+### POST `/api/penalties/generate` (administrator)
 
 ```json
 {
-  "user_id": "uuid",
-  "allowance_id": "uuid",
+  "user_id": "22222222-2222-4222-8222-222222222222",
   "billing_month": 12,
   "billing_year": 2026
 }
 ```
 
-### Payments
+Recalculates/generates a penalty for a period. Returns `400 NO_PENALTY_DUE` when
+usage is within the allowance.
 
-| Method | Endpoint | Auth | Purpose |
-| ------ | -------- | ---- | ------- |
-| POST | `/api/payments` | Bearer | Create a Razorpay order for a penalty |
-| POST | `/api/payments/demo-order` | Bearer | Create a demo payment order without Razorpay |
-| POST | `/api/payments/verify` | Bearer | Verify Razorpay signature and mark payment paid |
-| GET | `/api/payments` | Bearer | Resident payment history |
-| GET | `/api/payments/:id` | Bearer | Payment detail |
-| GET | `/api/payments/outstanding` | Bearer | Current outstanding unpaid penalty |
-| GET | `/api/payments/history` | Bearer | Resident payment history |
-| GET | `/api/payments/summary` | Bearer | Resident payment totals |
-| POST | `/api/webhooks/razorpay` | Public | Razorpay webhook (backend signature verification only) |
+### PUT `/api/penalties/:id/pay` (administrator)
 
-Create payment body:
+Marks an unpaid penalty paid as a manual settlement. This does not create a
+Razorpay payment record. The backend re-checks remaining penalties before
+authorizing any pump.
 
-```json
-{
-  "penalty_id": "uuid",
-  "amount": 70,
-  "currency": "INR"
-}
-```
+### PUT `/api/penalties/:id/waive` (administrator)
 
-Verify body:
+Waives an unpaid penalty and re-checks pump access.
 
-```json
-{
-  "order_id": "order_...",
-  "payment_id": "pay_...",
-  "signature": "razorpay_signature"
-}
-```
+## Payments
 
-### Devices and pump commands
+See [razorpay-integration.md](./razorpay-integration.md) for the full flow.
 
-| Method | Endpoint | Auth | Purpose |
-| ------ | -------- | ---- | ------- |
-| GET | `/api/devices` | Bearer | Resident devices or all devices for administrators |
-| POST | `/api/devices` | Bearer + admin | Register a device |
-| GET | `/api/devices/:id` | Bearer | Device detail |
-| PUT | `/api/devices/:id/status` | Bearer + admin | Update device connection status |
-| POST | `/api/devices/:id/pump/authorize` | Bearer + admin | Authorize pump for a device |
-| POST | `/api/devices/:id/pump/revoke` | Bearer + admin | Revoke pump authorization |
-| GET | `/api/devices/:id/commands` | Bearer | Pump command history |
-| PUT | `/api/devices/commands/:commandId/acknowledge` | Bearer | Acknowledge a pump command |
+All routes below require a resident/administrator JWT.
 
-### Administrator
-
-| Method | Endpoint | Auth | Purpose |
-| ------ | -------- | ---- | ------- |
-| GET | `/api/admin/dashboard` | Bearer + admin | System statistics |
-| GET | `/api/admin/users` | Bearer + admin | List users with search/role/status filters |
-| PUT | `/api/admin/users/:userId/status` | Bearer + admin | Set account status |
-| GET | `/api/admin/devices` | Bearer + admin | List all devices |
-| GET | `/api/admin/penalties` | Bearer + admin | List all penalties |
-| GET | `/api/admin/payments` | Bearer + admin | List all payments |
-| GET | `/api/admin/reports` | Bearer + admin | Monthly consumption, penalty, and payment report |
-
-## Demo Credentials
-
-| Role | Email | Password |
+| Method | Path | Purpose |
 | --- | --- | --- |
-| Administrator | admin@groundwater.local | Admin@123 |
-| Resident | aarav@example.com | User@123 |
-| Resident | meera@example.com | User@123 |
+| GET | `/api/payments/config` | Public Razorpay config for authenticated UI |
+| POST | `/api/payments/create-order` | Create/reuse a Razorpay order from a penalty |
+| POST | `/api/payments/verify` | Verify Checkout signature and captured payment |
+| GET | `/api/payments/outstanding` | Oldest unpaid penalty |
+| GET | `/api/payments/history` | Payment history |
+| GET | `/api/payments/summary` | Paid/outstanding totals |
+| GET | `/api/payments` | Payment list |
+| POST | `/api/payments` | Legacy order-creation alias |
+| GET | `/api/payments/:id` | Payment detail |
 
-## Planned Modules
+`POST /api/payments/create-order` accepts `penalty_id`; `amount` is ignored.
+`POST /api/payments/verify` accepts `order_id`, `payment_id`, and `signature`.
+The backend never trusts a client-supplied success status or amount.
 
-- Water readings and daily/weekly/monthly aggregation
-- Water allowances and allowance enforcement
-- Penalties for excess usage
-- Device registration and status
-- Pump authorization after payment verification
-- Razorpay orders, signature verification, and webhooks
-- MQTT telemetry ingestion and command publishing
-- Administrator reporting exports
+## Devices and pump commands
 
-## Security Notes
+### GET `/api/devices`
 
-- JWT secret must be configured in `backend/.env` and never committed.
-- Razorpay and MQTT credentials must remain backend-only.
-- Passwords are hashed with bcrypt before storage.
-- Protected endpoints reject missing or invalid bearer tokens with `401`.
+Returns devices for the resident, or a paginated device list for an administrator.
+
+### GET `/api/devices/status`
+
+Resident device status. Includes linked state, pump state, connectivity,
+last-seen time, diagnostics, recent activity, and readings today.
+
+### POST `/api/devices` (administrator)
+
+```json
+{
+  "user_id": "22222222-2222-4222-8222-222222222222",
+  "device_name": "Kitchen meter",
+  "device_identifier": "GW-ESP32-001",
+  "mqtt_client_id": "gw-esp32-001"
+}
+```
+
+`user_id` must refer to a real resident account. Device identifiers must be
+unique and match `^[A-Za-z0-9_-]{3,64}$`.
+
+### GET `/api/devices/:id`
+
+Resident-owned device or any device for an administrator.
+
+### PUT `/api/devices/:id/status` (administrator)
+
+Updates connection status, last seen, pump state, firmware, last error, or
+stored last-status JSON. Intended for diagnostics/simulators.
+
+### POST `/api/devices/:id/pump/authorize` (administrator)
+
+Request body: `reason` and optional `expires_at`. Returns `409 PUMP_RESTRICTED`
+while any unpaid penalty remains for the household.
+
+### POST `/api/devices/:id/pump/revoke` (administrator)
+
+Persists and publishes a restriction command.
+
+### GET `/api/devices/:id/commands`
+
+Lists pump command history for a device the user owns (administrators can view
+any device).
+
+### PUT `/api/devices/commands/:commandId/acknowledge` (administrator)
+
+```json
+{
+  "status": "acknowledged"
+}
+```
+
+Valid values: `acknowledged`, `failed`, `expired`. Device MQTT acknowledgement
+is the normal production path.
+
+## Dashboard and reports
+
+### GET `/api/dashboard/user`
+
+Resident dashboard data: current usage, daily/weekly/monthly usage, recent
+readings, outstanding penalty, payment summary, device state, and alerts.
+
+### GET `/api/admin/dashboard` (administrator)
+
+Network stats, usage charts, households, devices, alerts, and recent payments.
+
+### GET `/api/admin/reports` (administrator)
+
+Optional `month`, `year`. Returns summary, monthly trend, top consumers, status
+distribution, and collection figures.
+
+## Administration
+
+All routes require an administrator JWT.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/admin/households` | Household list with usage/penalty context |
+| GET | `/api/admin/users` | Paginated user list |
+| PUT | `/api/admin/users/:userId/status` | Set `active`/`inactive` account status |
+| GET | `/api/admin/devices` | Paginated device register |
+| GET | `/api/admin/allowances` | Allowance list |
+| PUT | `/api/admin/allowances/:userId` | Update allowance and recalculate |
+| GET | `/api/admin/penalties` | Penalty register |
+| GET | `/api/admin/payments` | Payment register |
+| GET | `/api/admin/dashboard` | Admin dashboard |
+| GET | `/api/admin/reports` | Reports |
+
+## Health and errors
+
+### GET `/health`, GET `/api/health`
+
+Public health check; returns status and timestamp.
+
+### GET unknown path
+
+Returns the standard `404` error envelope.
+
+## Security notes
+
+- JWTs are signed by the backend and must be sent in the `Authorization` header.
+- Administrators are authorized by the backend role check, not by the frontend.
+- Razorpay secrets and MQTT connection settings are never returned by the API.
+- MQTT is not exposed through the frontend.
+- Pump authorization is checked against stored penalties at action time.
+- Checkout payments are verified from the Razorpay signature and a fresh
+  gateway payment lookup; no webhook endpoint is exposed.

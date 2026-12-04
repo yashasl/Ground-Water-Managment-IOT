@@ -3,6 +3,7 @@ import authService from '../services/authService';
 import { demoAccounts } from '../data/mockData';
 
 const STORAGE_KEY = 'gw_session';
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
 export const AuthContext = createContext(null);
 
@@ -102,7 +103,7 @@ export const AuthProvider = ({ children }) => {
 
         return nextSession;
       } catch (error) {
-        if (!error.response) {
+        if (!error.response && DEMO_MODE) {
           const normalizedEmail = credentials.email.trim().toLowerCase();
           const demoAccount = Object.values(demoAccounts).find(
             (account) => account.email.toLowerCase() === normalizedEmail && account.password === credentials.password,
@@ -119,8 +120,10 @@ export const AuthProvider = ({ children }) => {
 
             return nextSession;
           }
+        }
 
-          throw new Error('Backend is unavailable. Use a demo account to explore the interface.');
+        if (!error.response) {
+          throw new Error('Backend is unavailable. Check that the API is running and VITE_API_BASE_URL is correct.');
         }
 
         throw error;
@@ -131,6 +134,10 @@ export const AuthProvider = ({ children }) => {
 
   const loginDemo = useCallback(
     (role) => {
+      if (!DEMO_MODE) {
+        throw new Error('Demo mode is disabled.');
+      }
+
       const account = demoAccounts[role];
 
       if (!account) {
@@ -160,7 +167,7 @@ export const AuthProvider = ({ children }) => {
 
         return nextSession;
       } catch (error) {
-        if (!error.response) {
+        if (!error.response && DEMO_MODE) {
           const demoUser = {
             ...payload,
             id: `demo-${Date.now()}`,
@@ -183,6 +190,10 @@ export const AuthProvider = ({ children }) => {
           persistSession(nextSession);
 
           return nextSession;
+        }
+
+        if (!error.response) {
+          throw new Error('Backend is unavailable. Check that the API is running and VITE_API_BASE_URL is correct.');
         }
 
         throw error;

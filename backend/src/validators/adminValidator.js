@@ -10,8 +10,8 @@ const setAllowanceAdminValidation = [
   body('monthly_allowance_litres')
     .isNumeric()
     .withMessage('Monthly allowance must be a number.')
-    .isFloat({ min: 0 })
-    .withMessage('Monthly allowance must be non-negative.'),
+    .isFloat({ gt: 0 })
+    .withMessage('Monthly allowance must be greater than zero.'),
   body('penalty_rate_per_litre')
     .optional({ checkFalsy: true })
     .isNumeric()

@@ -1,32 +1,29 @@
 -- Groundwater Management System
--- Complete PostgreSQL schema. Run migrations for incremental setup.
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
-CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
+-- Complete SQLite schema. Requires SQLite 3.35+ (RETURNING support).
+-- Run migrations for incremental setup.
+-- Connection setup (WAL, foreign keys, busy timeout) is applied by the backend
+-- database layer and database scripts.
 
 CREATE TABLE users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name VARCHAR(120) NOT NULL,
-  email VARCHAR(255) NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  phone VARCHAR(20),
+  phone TEXT,
   address TEXT,
-  role VARCHAR(16) NOT NULL DEFAULT 'user',
-  account_status VARCHAR(16) NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT users_name_length CHECK (char_length(trim(name)) BETWEEN 2 AND 120),
-  CONSTRAINT users_email_unique UNIQUE (email),
+  role TEXT NOT NULL DEFAULT 'user',
+  account_status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CONSTRAINT users_name_length CHECK (length(trim(name)) BETWEEN 2 AND 120),
   CONSTRAINT users_email_lowercase CHECK (email = lower(email)),
-  CONSTRAINT users_email_format CHECK (position('@' in email) > 1),
-  CONSTRAINT users_phone_format CHECK (phone IS NULL OR phone ~ '^[+]?[0-9 -]{7,20}$'),
+  CONSTRAINT users_email_format CHECK (instr(email, '@') > 1),
+  CONSTRAINT users_phone_format CHECK (
+    phone IS NULL OR (
+      length(phone) BETWEEN 7 AND 20
+      AND phone NOT GLOB '*[^0-9 +-]*'
+    )
+  ),
   CONSTRAINT users_role_check CHECK (role IN ('admin', 'user')),
   CONSTRAINT users_account_status_check CHECK (account_status IN ('active', 'inactive', 'suspended'))
 );
@@ -35,49 +32,43 @@ CREATE INDEX idx_users_role ON users (role);
 CREATE INDEX idx_users_account_status ON users (account_status);
 CREATE INDEX idx_users_created_at ON users (created_at DESC);
 
-DROP TRIGGER IF EXISTS users_set_updated_at ON users;
-CREATE TRIGGER users_set_updated_at
-BEFORE UPDATE ON users
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();
-
 CREATE TABLE devices (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  device_name VARCHAR(120) NOT NULL,
-  device_identifier VARCHAR(64) NOT NULL,
-  mqtt_client_id VARCHAR(128),
-  connection_status VARCHAR(16) NOT NULL DEFAULT 'offline',
-  last_seen TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT devices_device_name_length CHECK (char_length(trim(device_name)) BETWEEN 2 AND 120),
-  CONSTRAINT devices_device_identifier_format CHECK (device_identifier ~ '^[A-Za-z0-9_-]{3,64}$'),
-  CONSTRAINT devices_device_identifier_unique UNIQUE (device_identifier),
-  CONSTRAINT devices_mqtt_client_id_unique UNIQUE (mqtt_client_id),
-  CONSTRAINT devices_connection_status_check CHECK (connection_status IN ('online', 'offline', 'unknown'))
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  device_name TEXT NOT NULL,
+  device_identifier TEXT NOT NULL UNIQUE,
+  mqtt_client_id TEXT UNIQUE,
+  connection_status TEXT NOT NULL DEFAULT 'offline',
+  pump_state TEXT NOT NULL DEFAULT 'unknown',
+  firmware_version TEXT,
+  last_error TEXT,
+  last_status TEXT,
+  last_seen TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CONSTRAINT devices_device_name_length CHECK (length(trim(device_name)) BETWEEN 2 AND 120),
+  CONSTRAINT devices_device_identifier_format CHECK (
+    length(device_identifier) BETWEEN 3 AND 64
+    AND device_identifier NOT GLOB '*[^A-Za-z0-9_-]*'
+  ),
+  CONSTRAINT devices_connection_status_check CHECK (connection_status IN ('online', 'offline', 'unknown')),
+  CONSTRAINT devices_pump_state_check CHECK (pump_state IN ('allowed', 'restricted', 'unknown'))
 );
 
 CREATE INDEX idx_devices_user_id ON devices (user_id);
 CREATE INDEX idx_devices_connection_status ON devices (connection_status);
 CREATE INDEX idx_devices_last_seen ON devices (last_seen DESC);
 
-DROP TRIGGER IF EXISTS devices_set_updated_at ON devices;
-CREATE TRIGGER devices_set_updated_at
-BEFORE UPDATE ON devices
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();
-
 CREATE TABLE water_allowances (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  monthly_allowance_litres NUMERIC(12, 2) NOT NULL,
-  penalty_rate_per_litre NUMERIC(10, 4) NOT NULL DEFAULT 0.05,
-  warning_threshold_percent NUMERIC(5, 2) NOT NULL DEFAULT 80.00,
-  effective_month SMALLINT NOT NULL,
-  effective_year SMALLINT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  monthly_allowance_litres NUMERIC NOT NULL,
+  penalty_rate_per_litre NUMERIC NOT NULL DEFAULT 0.05,
+  warning_threshold_percent NUMERIC NOT NULL DEFAULT 80.00,
+  effective_month INTEGER NOT NULL,
+  effective_year INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   CONSTRAINT water_allowances_allowance_positive CHECK (monthly_allowance_litres > 0),
   CONSTRAINT water_allowances_penalty_rate_non_negative CHECK (penalty_rate_per_litre >= 0),
   CONSTRAINT water_allowances_warning_threshold_range CHECK (warning_threshold_percent BETWEEN 0 AND 100),
@@ -89,23 +80,16 @@ CREATE TABLE water_allowances (
 CREATE INDEX idx_water_allowances_user_period
   ON water_allowances (user_id, effective_year DESC, effective_month DESC);
 
-DROP TRIGGER IF EXISTS water_allowances_set_updated_at ON water_allowances;
-CREATE TRIGGER water_allowances_set_updated_at
-BEFORE UPDATE ON water_allowances
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();
-
 CREATE TABLE water_readings (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_id UUID NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  event_id VARCHAR(128) NOT NULL,
-  sequence_number BIGINT,
-  delta_litres NUMERIC(12, 3) NOT NULL,
-  cumulative_litres NUMERIC(14, 3),
-  device_timestamp TIMESTAMPTZ,
-  received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT water_readings_event_id_unique UNIQUE (event_id),
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  event_id TEXT NOT NULL UNIQUE,
+  sequence_number INTEGER,
+  delta_litres NUMERIC NOT NULL,
+  cumulative_litres NUMERIC,
+  device_timestamp TEXT,
+  received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   CONSTRAINT water_readings_delta_non_negative CHECK (delta_litres >= 0),
   CONSTRAINT water_readings_cumulative_non_negative CHECK (cumulative_litres IS NULL OR cumulative_litres >= 0),
   CONSTRAINT water_readings_sequence_non_negative CHECK (sequence_number IS NULL OR sequence_number >= 0)
@@ -119,19 +103,19 @@ CREATE INDEX idx_water_readings_device_sequence
   ON water_readings (device_id, sequence_number);
 
 CREATE TABLE penalties (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  allowance_id UUID NOT NULL REFERENCES water_allowances(id) ON DELETE RESTRICT,
-  billing_month SMALLINT NOT NULL,
-  billing_year SMALLINT NOT NULL,
-  allowed_litres NUMERIC(12, 2) NOT NULL,
-  consumed_litres NUMERIC(12, 2) NOT NULL,
-  excess_litres NUMERIC(12, 2) NOT NULL,
-  penalty_rate NUMERIC(10, 4) NOT NULL,
-  penalty_amount NUMERIC(12, 2) NOT NULL,
-  payment_status VARCHAR(16) NOT NULL DEFAULT 'unpaid',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  allowance_id TEXT NOT NULL REFERENCES water_allowances(id) ON DELETE RESTRICT,
+  billing_month INTEGER NOT NULL,
+  billing_year INTEGER NOT NULL,
+  allowed_litres NUMERIC NOT NULL,
+  consumed_litres NUMERIC NOT NULL,
+  excess_litres NUMERIC NOT NULL,
+  penalty_rate NUMERIC NOT NULL,
+  penalty_amount NUMERIC NOT NULL,
+  payment_status TEXT NOT NULL DEFAULT 'unpaid',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   CONSTRAINT penalties_billing_month_range CHECK (billing_month BETWEEN 1 AND 12),
   CONSTRAINT penalties_billing_year_range CHECK (billing_year BETWEEN 2000 AND 2100),
   CONSTRAINT penalties_allowed_litres_non_negative CHECK (allowed_litres >= 0),
@@ -148,30 +132,27 @@ CREATE INDEX idx_penalties_user_status
 CREATE INDEX idx_penalties_period
   ON penalties (billing_year DESC, billing_month DESC);
 
-DROP TRIGGER IF EXISTS penalties_set_updated_at ON penalties;
-CREATE TRIGGER penalties_set_updated_at
-BEFORE UPDATE ON penalties
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();
-
 CREATE TABLE payments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  penalty_id UUID NOT NULL REFERENCES penalties(id) ON DELETE RESTRICT,
-  razorpay_order_id VARCHAR(128) NOT NULL,
-  razorpay_payment_id VARCHAR(128),
-  amount NUMERIC(12, 2) NOT NULL,
-  currency CHAR(3) NOT NULL DEFAULT 'INR',
-  payment_status VARCHAR(16) NOT NULL DEFAULT 'created',
-  signature_verified BOOLEAN NOT NULL DEFAULT FALSE,
-  paid_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT payments_order_id_unique UNIQUE (razorpay_order_id),
-  CONSTRAINT payments_payment_id_unique UNIQUE (razorpay_payment_id),
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  penalty_id TEXT NOT NULL REFERENCES penalties(id) ON DELETE RESTRICT,
+  razorpay_order_id TEXT NOT NULL UNIQUE,
+  razorpay_payment_id TEXT UNIQUE,
+  amount NUMERIC NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'INR',
+  payment_status TEXT NOT NULL DEFAULT 'created',
+  signature_verified INTEGER NOT NULL DEFAULT 0,
+  paid_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   CONSTRAINT payments_amount_positive CHECK (amount > 0),
-  CONSTRAINT payments_currency_format CHECK (currency ~ '^[A-Z]{3}$'),
+  CONSTRAINT payments_currency_format CHECK (
+    length(currency) = 3
+    AND currency = upper(currency)
+    AND currency NOT GLOB '*[^A-Z]*'
+  ),
   CONSTRAINT payments_status_check CHECK (payment_status IN ('created', 'pending', 'paid', 'failed', 'refunded')),
+  CONSTRAINT payments_signature_verified_boolean CHECK (signature_verified IN (0, 1)),
   CONSTRAINT payments_paid_at_requires_success CHECK (payment_status <> 'paid' OR paid_at IS NOT NULL)
 );
 
@@ -179,26 +160,23 @@ CREATE INDEX idx_payments_user_created
   ON payments (user_id, created_at DESC);
 CREATE INDEX idx_payments_penalty ON payments (penalty_id);
 CREATE INDEX idx_payments_status ON payments (payment_status);
-
-DROP TRIGGER IF EXISTS payments_set_updated_at ON payments;
-CREATE TRIGGER payments_set_updated_at
-BEFORE UPDATE ON payments
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();
+CREATE UNIQUE INDEX idx_payments_one_active_per_penalty
+  ON payments (penalty_id)
+  WHERE payment_status IN ('created', 'pending');
 
 CREATE TABLE pump_commands (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_id UUID NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
-  command_id VARCHAR(128) NOT NULL,
-  authorized BOOLEAN NOT NULL,
-  reason VARCHAR(80) NOT NULL,
-  issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  expires_at TIMESTAMPTZ NOT NULL,
-  acknowledged_at TIMESTAMPTZ,
-  acknowledgement_status VARCHAR(16) NOT NULL DEFAULT 'pending',
-  CONSTRAINT pump_commands_command_id_unique UNIQUE (command_id),
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+  command_id TEXT NOT NULL UNIQUE,
+  authorized INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  issued_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  expires_at TEXT NOT NULL,
+  acknowledged_at TEXT,
+  acknowledgement_status TEXT NOT NULL DEFAULT 'pending',
+  CONSTRAINT pump_commands_authorized_boolean CHECK (authorized IN (0, 1)),
   CONSTRAINT pump_commands_expiry_after_issue CHECK (expires_at > issued_at),
-  CONSTRAINT pump_commands_reason_not_empty CHECK (char_length(trim(reason)) > 0),
+  CONSTRAINT pump_commands_reason_not_empty CHECK (length(trim(reason)) > 0),
   CONSTRAINT pump_commands_ack_status_check CHECK (acknowledgement_status IN ('pending', 'acknowledged', 'expired', 'failed'))
 );
 
@@ -208,15 +186,15 @@ CREATE INDEX idx_pump_commands_ack_status
   ON pump_commands (acknowledgement_status);
 
 CREATE TABLE audit_logs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
-  action VARCHAR(80) NOT NULL,
-  entity_type VARCHAR(80) NOT NULL,
-  entity_id UUID,
-  details JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT audit_logs_action_not_empty CHECK (char_length(trim(action)) > 0),
-  CONSTRAINT audit_logs_entity_type_not_empty CHECK (char_length(trim(entity_type)) > 0)
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT,
+  details TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CONSTRAINT audit_logs_action_not_empty CHECK (length(trim(action)) > 0),
+  CONSTRAINT audit_logs_entity_type_not_empty CHECK (length(trim(entity_type)) > 0)
 );
 
 CREATE INDEX idx_audit_logs_user_created

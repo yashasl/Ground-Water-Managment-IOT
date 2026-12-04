@@ -27,6 +27,7 @@ import { formatCompactLitres } from '../../utils/formatWater';
 const AdminDashboard = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -36,6 +37,15 @@ const AdminDashboard = () => {
       .then((result) => {
         if (active) {
           setData(result);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load the administration overview.',
+          );
         }
       })
       .finally(() => {
@@ -49,7 +59,31 @@ const AdminDashboard = () => {
     };
   }, []);
 
-  if (loading || !data) {
+  if (loading) {
+    return (
+      <div className="page">
+        <Loader label="Loading administration overview..." />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="page">
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Administration overview unavailable</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
     return (
       <div className="page">
         <Loader label="Loading administration overview..." />
@@ -59,8 +93,8 @@ const AdminDashboard = () => {
 
   const { stats, dailyUsage, monthlyUsage, households, devices, alerts, payments } = data;
   const atRisk = households.filter((row) => row.status === 'Exceeded' || row.status === 'Warning');
-  const onlinePercentage = Math.round((stats.onlineDevices / stats.totalDevices) * 100);
-  const offlinePercentage = 100 - onlinePercentage;
+  const onlinePercentage = stats.totalDevices > 0 ? Math.round((stats.onlineDevices / stats.totalDevices) * 100) : 0;
+  const offlinePercentage = stats.totalDevices > 0 ? 100 - onlinePercentage : 0;
 
   return (
     <div className="page">
@@ -87,7 +121,7 @@ const AdminDashboard = () => {
         <StatCard label="Devices online" value={stats.onlineDevices} hint={`${stats.offlineDevices} offline`} icon={Wifi} tone="green" />
         <StatCard label="Total consumption" value={formatCompactLitres(stats.totalConsumption)} hint="Current reporting period" icon={Droplets} tone="teal" />
         <StatCard label="Outstanding penalties" value={formatCurrency(stats.outstandingPenalties)} hint={`${stats.allowancesExceeded} households over allowance`} icon={AlertTriangle} tone="red" />
-        <StatCard label="Payments this month" value={formatCurrency(stats.paymentsThisMonth)} hint="Demo collections" icon={CreditCard} tone="blue" />
+        <StatCard label="Payments this month" value={formatCurrency(stats.paymentsThisMonth)} hint="Verified collections" icon={CreditCard} tone="blue" />
         <StatCard label="Collection rate" value={`${stats.collectionRate}%`} hint="Of issued penalties" icon={TrendingUp} tone="green" />
         <StatCard label="Allowances exceeded" value={stats.allowancesExceeded} hint="Pump restricted" icon={Gauge} tone="amber" />
         <StatCard label="Average consumption" value={formatCompactLitres(stats.averageConsumption)} hint="Per household" icon={BarChart3} tone="violet" />
@@ -193,7 +227,7 @@ const AdminDashboard = () => {
         <div className="card-header">
           <div>
             <h3 className="card-title">Recent payments</h3>
-            <p className="card-subtitle">Latest demo transactions across the network</p>
+            <p className="card-subtitle">Latest Razorpay orders and verified transactions across the network</p>
           </div>
           <Link to="/admin/payments" className="btn btn-sm btn-ghost">
             Payment register <ArrowRight size={14} />

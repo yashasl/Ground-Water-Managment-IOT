@@ -21,6 +21,7 @@ const ManageAllowances = () => {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -30,6 +31,15 @@ const ManageAllowances = () => {
       .then((result) => {
         if (active) {
           setRows(result);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setLoadError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load household allowances.',
+          );
         }
       })
       .finally(() => {
@@ -72,34 +82,18 @@ const ManageAllowances = () => {
     setSaving(true);
 
     try {
-      await allowanceService.updateAllowance(selected.id, { allowance: nextAllowance });
+      await allowanceService.updateAllowance(selected.id, {
+        allowance: nextAllowance,
+        rate: selected.rate ?? 0.05,
+      });
 
-      setRows((current) =>
-        current.map((row) => {
-          if (row.id !== selected.id) {
-            return row;
-          }
-
-          const percentage = getUsagePercentage(row.consumed, nextAllowance);
-          const status = percentage > 100 ? 'Exceeded' : percentage >= 90 ? 'Warning' : 'Within limit';
-          const excess = Math.max(row.consumed - nextAllowance, 0);
-          const penalty = Number((excess * 0.05).toFixed(2));
-
-          return {
-            ...row,
-            allowance: nextAllowance,
-            status,
-            pump: excess > 0 ? 'Restricted' : 'Allowed',
-            penalty,
-          };
-        }),
-      );
-
-      setNotice(`${selected.name}'s allowance was updated to ${formatLitres(nextAllowance)} in this demo session.`);
+      const refreshedRows = await adminService.getAllowances();
+      setRows(refreshedRows);
+      setNotice(`${selected.name}'s allowance was updated to ${formatLitres(nextAllowance)} and pump restrictions were re-checked.`);
       setSelected(null);
       setFormError('');
     } catch (error) {
-      setFormError(error.response?.data?.message || 'Unable to update the allowance.');
+      setFormError(error.response?.data?.message || error.message || 'Unable to update the allowance.');
     } finally {
       setSaving(false);
     }
@@ -115,7 +109,9 @@ const ManageAllowances = () => {
 
   const totalAllowance = rows.reduce((sum, row) => sum + row.allowance, 0);
   const totalConsumed = rows.reduce((sum, row) => sum + row.consumed, 0);
-  const averageUsage = Math.round(rows.reduce((sum, row) => sum + getUsagePercentage(row.consumed, row.allowance), 0) / rows.length);
+  const averageUsage = rows.length
+    ? Math.round(rows.reduce((sum, row) => sum + getUsagePercentage(row.consumed, row.allowance), 0) / rows.length)
+    : 0;
   const exceeded = rows.filter((row) => row.status === 'Exceeded').length;
 
   return (
@@ -125,6 +121,18 @@ const ManageAllowances = () => {
         title="Water allowances"
         subtitle="Review and adjust household cycle allowances. Changes recompute usage status and pump authorization."
       />
+
+      {loadError ? (
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Allowance data unavailable</strong>
+            <p>{loadError}</p>
+          </div>
+        </div>
+      ) : null}
 
       {notice ? (
         <div className="alert alert-success" role="status">
@@ -294,7 +302,7 @@ const ManageAllowances = () => {
                   setFormError('');
                 }}
               />
-              <p className="form-hint">The penalty rate is ₹0.05 per excess litre in this demo.</p>
+              <p className="form-hint">The current penalty rate is {formatCurrency(selected.rate ?? 0.05)} per excess litre.</p>
             </div>
           </form>
         ) : null}

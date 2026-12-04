@@ -26,6 +26,7 @@ import { formatLitres } from '../../utils/formatWater';
 const UserDashboard = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -35,6 +36,15 @@ const UserDashboard = () => {
       .then((result) => {
         if (active) {
           setData(result);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load your household dashboard.',
+          );
         }
       })
       .finally(() => {
@@ -48,7 +58,31 @@ const UserDashboard = () => {
     };
   }, []);
 
-  if (loading || !data) {
+  if (loading) {
+    return (
+      <div className="page">
+        <Loader label="Loading your household dashboard..." />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="page">
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Dashboard unavailable</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
     return (
       <div className="page">
         <Loader label="Loading your household dashboard..." />
@@ -58,6 +92,9 @@ const UserDashboard = () => {
 
   const { currentUsage, dailyUsage, weeklyUsage, monthlyUsage, recentReadings, outstandingPenalty, device, alerts, paymentSummary } =
     data;
+  const pumpStatus = device.pumpStatus || 'unknown';
+  const pumpLabel = pumpStatus === 'restricted' ? 'Restricted' : pumpStatus === 'allowed' ? 'Allowed' : pumpStatus === 'unlinked' ? 'Unlinked' : 'Unknown';
+  const pumpTone = pumpStatus === 'restricted' ? 'red' : pumpStatus === 'allowed' ? 'green' : 'amber';
 
   return (
     <div className="page">
@@ -104,10 +141,10 @@ const UserDashboard = () => {
         />
         <StatCard
           label="Pump access"
-          value={device.pumpStatus === 'restricted' ? 'Restricted' : 'Allowed'}
+          value={pumpLabel}
           hint={`Last seen ${device.lastSeen}`}
           icon={TrendingUp}
-          tone="red"
+          tone={pumpTone}
           trend={device.status === 'online' ? 'Device online' : 'Device offline'}
         />
       </section>
@@ -175,7 +212,7 @@ const UserDashboard = () => {
 
           <div className="payment-summary-note">
             <CalendarDays size={16} />
-            <span>Demo checkout is available now. Razorpay test mode arrives in the payment phase.</span>
+            <span>Razorpay checkout is available from the payments page. Pump access is re-checked by the backend after every verified payment.</span>
           </div>
 
           <Link to="/payments" className="btn btn-primary btn-block">

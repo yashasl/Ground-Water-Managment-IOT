@@ -31,3 +31,8 @@ Thumbs.db
 tmp/
 temp/
 *.local
+
+# Local SQLite database files
+*.sqlite
+*.sqlite-*
+*.db

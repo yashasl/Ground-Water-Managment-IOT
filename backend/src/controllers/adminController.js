@@ -3,8 +3,18 @@ const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
 
 const getDashboard = asyncHandler(async (req, res) => {
-  const stats = await adminService.getStats();
-  return sendSuccess(res, { message: 'Admin dashboard stats.', data: { stats } });
+  const dashboard = await adminService.getAdminDashboard();
+  return sendSuccess(res, { message: 'Admin dashboard.', data: dashboard });
+});
+
+const listHouseholds = asyncHandler(async (req, res) => {
+  const households = await adminService.getHouseholds({
+    search: req.query.search,
+    accountStatus: req.query.account_status,
+    limit: req.query.limit,
+    offset: req.query.offset,
+  });
+  return sendSuccess(res, { message: 'Households.', data: { households } });
 });
 
 const listUsers = asyncHandler(async (req, res) => {
@@ -41,7 +51,7 @@ const listDevicesAdmin = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     message: 'Devices.',
     data: {
-      devices: result.devices,
+      devices: result.devices.map(adminService.mapAdminDevice),
       total: result.total,
       limit: result.limit,
       offset: result.offset,
@@ -67,14 +77,14 @@ const listAllowancesAdmin = asyncHandler(async (req, res) => {
 });
 
 const setAllowance = asyncHandler(async (req, res) => {
-  const allowance = await adminService.setAllowance(req.params.userId, {
+  const result = await adminService.setAllowance(req.params.userId, {
     monthlyAllowanceLitres: req.body.monthly_allowance_litres,
     penaltyRatePerLitre: req.body.penalty_rate_per_litre,
     warningThresholdPercent: req.body.warning_threshold_percent,
     effectiveMonth: req.body.effective_month,
     effectiveYear: req.body.effective_year,
   });
-  return sendSuccess(res, { message: 'Allowance updated.', data: { allowance } });
+  return sendSuccess(res, { message: 'Allowance updated.', data: result });
 });
 
 const listPenaltiesAdmin = asyncHandler(async (req, res) => {
@@ -89,7 +99,7 @@ const listPenaltiesAdmin = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     message: 'Penalties.',
     data: {
-      penalties: result.penalties,
+      penalties: result.penalties.map(adminService.mapAdminPenalty),
       total: result.total,
       limit: result.limit,
       offset: result.offset,
@@ -107,7 +117,7 @@ const listPaymentsAdmin = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     message: 'Payments.',
     data: {
-      payments: result.payments,
+      payments: result.payments.map(adminService.mapPayment),
       total: result.total,
       limit: result.limit,
       offset: result.offset,
@@ -125,6 +135,7 @@ const getReports = asyncHandler(async (req, res) => {
 
 module.exports = {
   getDashboard,
+  listHouseholds,
   listUsers,
   setAccountStatus,
   listDevicesAdmin,

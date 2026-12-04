@@ -1,6 +1,6 @@
 # Database Design
 
-PostgreSQL is the authoritative store for identities, devices, telemetry, allowances, penalties, payments, pump commands, and audit history.
+SQLite is the authoritative local store for identities, devices, telemetry, allowances, penalties, payments, pump commands, and audit history. The backend uses Node's built-in `node:sqlite` driver and requires no database server or connection URL.
 
 ## Migration Order
 
@@ -14,8 +14,13 @@ PostgreSQL is the authoritative store for identities, devices, telemetry, allowa
 | `006_create_payments.sql` | `payments` |
 | `007_create_pump_commands.sql` | `pump_commands` |
 | `008_create_audit_logs.sql` | `audit_logs` |
+| `009_mqtt_razorpay_integration.sql` | Device status fields + historical `webhook_events` table |
+| `010_payment_idempotency.sql` | One active payment per penalty |
+| `011_remove_webhook_events.sql` | Removes the legacy `webhook_events` table |
 
-`schema.sql` contains the complete schema for a fresh database. The migration files are the incremental setup path.
+`schema.sql` contains the complete schema for a fresh database. The migration
+files are the incremental setup path. Use either `npm run db:init` or
+`npm run db:migrate`, not both, against the same SQLite file.
 
 ## Entity Relationship Diagram
 
@@ -33,105 +38,109 @@ erDiagram
   PENALTIES ||--o{ PAYMENTS : settled_by
 
   USERS {
-    uuid id PK
-    varchar name
-    varchar email UK
+    text id PK
+    text name
+    text email UK
     text password_hash
-    varchar phone
+    text phone
     text address
-    varchar role
-    varchar account_status
-    timestamptz created_at
-    timestamptz updated_at
+    text role
+    text account_status
+    text created_at
+    text updated_at
   }
 
   DEVICES {
-    uuid id PK
-    uuid user_id FK
-    varchar device_name
-    varchar device_identifier UK
-    varchar mqtt_client_id UK
-    varchar connection_status
-    timestamptz last_seen
-    timestamptz created_at
-    timestamptz updated_at
+    text id PK
+    text user_id FK
+    text device_name
+    text device_identifier UK
+    text mqtt_client_id UK
+    text connection_status
+    text pump_state
+    text firmware_version
+    text last_error
+    text last_status
+    text last_seen
+    text created_at
+    text updated_at
   }
 
   WATER_ALLOWANCES {
-    uuid id PK
-    uuid user_id FK
+    text id PK
+    text user_id FK
     numeric monthly_allowance_litres
     numeric penalty_rate_per_litre
     numeric warning_threshold_percent
-    smallint effective_month
-    smallint effective_year
-    timestamptz created_at
-    timestamptz updated_at
+    integer effective_month
+    integer effective_year
+    text created_at
+    text updated_at
   }
 
   WATER_READINGS {
-    uuid id PK
-    uuid device_id FK
-    uuid user_id FK
-    varchar event_id UK
-    bigint sequence_number
+    text id PK
+    text device_id FK
+    text user_id FK
+    text event_id UK
+    integer sequence_number
     numeric delta_litres
     numeric cumulative_litres
-    timestamptz device_timestamp
-    timestamptz received_at
+    text device_timestamp
+    text received_at
   }
 
   PENALTIES {
-    uuid id PK
-    uuid user_id FK
-    uuid allowance_id FK
-    smallint billing_month
-    smallint billing_year
+    text id PK
+    text user_id FK
+    text allowance_id FK
+    integer billing_month
+    integer billing_year
     numeric allowed_litres
     numeric consumed_litres
     numeric excess_litres
     numeric penalty_rate
     numeric penalty_amount
-    varchar payment_status
-    timestamptz created_at
-    timestamptz updated_at
+    text payment_status
+    text created_at
+    text updated_at
   }
 
   PAYMENTS {
-    uuid id PK
-    uuid user_id FK
-    uuid penalty_id FK
-    varchar razorpay_order_id UK
-    varchar razorpay_payment_id UK
+    text id PK
+    text user_id FK
+    text penalty_id FK
+    text razorpay_order_id UK
+    text razorpay_payment_id UK
     numeric amount
-    char currency
-    varchar payment_status
-    boolean signature_verified
-    timestamptz paid_at
-    timestamptz created_at
-    timestamptz updated_at
+    text currency
+    text payment_status
+    integer signature_verified
+    text paid_at
+    text created_at
+    text updated_at
   }
 
   PUMP_COMMANDS {
-    uuid id PK
-    uuid device_id FK
-    varchar command_id UK
-    boolean authorized
-    varchar reason
-    timestamptz issued_at
-    timestamptz expires_at
-    timestamptz acknowledged_at
-    varchar acknowledgement_status
+    text id PK
+    text device_id FK
+    text command_id UK
+    integer authorized
+    text reason
+    text issued_at
+    text expires_at
+    text acknowledged_at
+    text acknowledgement_status
   }
 
   AUDIT_LOGS {
-    uuid id PK
-    uuid user_id FK
-    varchar action
-    varchar entity_type
-    uuid entity_id
-    jsonb details
-    timestamptz created_at
+    text id PK
+    text user_id FK
+    text action
+    text entity_type
+    text entity_id
+    text details
+    text created_at
   }
 ```
 
@@ -139,7 +148,7 @@ erDiagram
 
 ### `users`
 
-- UUID primary key generated with `gen_random_uuid()`.
+- UUID primary key generated in SQLite with `randomblob()` expressions and stored as lowercase text.
 - Email is unique, lowercase-only, and format-checked.
 - Passwords are stored as bcrypt hashes in `password_hash`.
 - Roles are limited to `admin` and `user`.
@@ -184,7 +193,14 @@ erDiagram
 - Failed attempts are retained.
 - `signature_verified` must be true before a payment can be treated as successful by application logic.
 - `paid_at` is mandatory when status is `paid`.
-- Monetary values use `NUMERIC(12, 2)`, never floating point.
+- Monetary values are stored with SQLite `NUMERIC` affinity and rounded to two decimal places by application code before display.
+- A partial unique index allows only one active (`created` or `pending`) order per penalty. Migration `010` closes duplicate active orders before creating the index.
+
+### Device additions from migration 009
+
+- `pump_state` is restricted to `allowed`, `restricted`, or `unknown`.
+- `firmware_version`, `last_error`, and `last_status` preserve device diagnostics.
+- `last_status` is JSON stored as text and is parsed by the database layer before the device dashboards use it.
 
 ### `pump_commands`
 
@@ -198,7 +214,7 @@ erDiagram
 
 - Nullable `user_id` supports system-generated events.
 - User deletion sets `user_id` to null while preserving the audit record.
-- `details` is JSONB for flexible event context.
+- `details` is JSON stored as text for flexible event context; the database layer returns it as an object.
 - Indexed by user, entity, and creation time.
 
 ## Index Summary
@@ -208,7 +224,7 @@ erDiagram
 - Allowances: owner plus effective year/month.
 - Readings: device/time, user/time, device/sequence.
 - Penalties: user/status, billing period.
-- Payments: user/time, penalty, status.
+- Payments: user/time, penalty, status, one active order per penalty.
 - Pump commands: device/time, acknowledgement status.
 - Audit logs: user/time, entity, creation time.
 
@@ -228,10 +244,39 @@ node backend/scripts/generatePasswordHash.js "YourPassword"
 
 ## Applying the Database
 
+From the backend directory:
+
 ```powershell
-$env:PGPASSWORD = "your-password"
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d groundwater_db -f database/schema.sql
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d groundwater_db -f database/seed.sql
+cd backend
+npm run db:init
+npm run db:seed
 ```
 
-Alternatively, apply the migration files in order. The seed is idempotent for the supplied records.
+`npm run db:setup` runs both steps and can be rerun safely; seed inserts are
+idempotent. To use the incremental migration path on a separate SQLite file
+instead:
+
+```powershell
+cd backend
+$env:DATABASE_PATH = './data/groundwater-migrations.sqlite'
+npm run db:migrate
+npm run db:seed
+```
+
+The seed is idempotent for the supplied records. Do not apply `schema.sql` and
+the migration files to the same database file.
+
+## Moving Existing PostgreSQL Data
+
+The application no longer connects to PostgreSQL. Existing PostgreSQL rows are
+not imported automatically. If historical data must be retained, export each
+table in dependency order and convert:
+
+- booleans to `0`/`1`;
+- `JSONB` values to JSON text;
+- timestamps to the canonical UTC text format
+  `YYYY-MM-DDTHH:MM:SS.sssZ`;
+- UUID strings without changing their values.
+
+Load the converted rows into the SQLite schema, then verify row counts, unique
+keys, and foreign-key relationships before retiring the old database.

@@ -4,7 +4,7 @@ import EmptyState from '../common/EmptyState';
 
 const PaymentHistory = ({ payments = [] }) => {
   if (!payments.length) {
-    return <EmptyState title="No payment records" message="Completed and failed demo payments will appear here." />;
+    return <EmptyState title="No payment records" message="Razorpay orders, verified payments, failures, and refunds will appear here." />;
   }
 
   return (

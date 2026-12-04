@@ -4,14 +4,42 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import Loader from '../../components/common/Loader';
+import EmptyState from '../../components/common/EmptyState';
 import PumpStatus from '../../components/dashboard/PumpStatus';
 import deviceService from '../../services/deviceService';
+
+const formatSignal = (signal) => (signal === null || signal === undefined ? 'Not reported' : `${signal} dBm`);
 
 const DeviceStatus = () => {
   const [device, setDevice] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [pinging, setPinging] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+
+  const loadStatus = async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
+    setError('');
+
+    try {
+      const result = await deviceService.getDeviceStatus();
+      setDevice(result);
+      return result;
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          requestError.message ||
+          'Unable to load device status. Check that the API and MQTT ingestion are running.',
+      );
+      return null;
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -21,6 +49,11 @@ const DeviceStatus = () => {
       .then((result) => {
         if (active) {
           setDevice(result);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.response?.data?.message || requestError.message || 'Unable to load device status.');
         }
       })
       .finally(() => {
@@ -34,24 +67,52 @@ const DeviceStatus = () => {
     };
   }, []);
 
-  const handlePing = () => {
-    setPinging(true);
+  const handleRefresh = async () => {
+    setRefreshing(true);
     setMessage('');
+    const result = await loadStatus({ silent: true });
+    setRefreshing(false);
 
-    setTimeout(() => {
-      setDevice((current) => ({ ...current, status: 'online', lastSeen: 'Just now' }));
-      setPinging(false);
-      setMessage('Demo heartbeat sent. The device status was refreshed locally; no hardware command was issued.');
-    }, 700);
+    if (result) {
+      setMessage('Device status was refreshed from the latest backend heartbeat and pump command state.');
+    }
   };
 
-  if (loading || !device) {
+  if (loading) {
     return (
       <div className="page">
         <Loader label="Loading device status..." />
       </div>
     );
   }
+
+  if (error) {
+    return (
+      <div className="page">
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <Radio size={19} />
+          </span>
+          <div>
+            <strong>Device status unavailable</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!device) {
+    return (
+      <div className="page">
+        <EmptyState title="No device linked" message="Ask an administrator to register a meter for your household." />
+      </div>
+    );
+  }
+
+  const pumpStatus = device.pumpStatus || 'unknown';
+  const pumpLabel = pumpStatus === 'restricted' ? 'Restricted' : pumpStatus === 'allowed' ? 'Allowed' : pumpStatus === 'unlinked' ? 'Unlinked' : 'Unknown';
+  const pumpTone = pumpStatus === 'restricted' ? 'red' : pumpStatus === 'allowed' ? 'green' : 'amber';
 
   return (
     <div className="page">
@@ -60,12 +121,24 @@ const DeviceStatus = () => {
         title="Device status"
         subtitle="Inspect the household meter, pump authorization, and recent device activity."
         actions={
-          <button type="button" className="btn btn-secondary" onClick={handlePing} disabled={pinging}>
-            <RefreshCw size={17} className={pinging ? 'spin' : ''} />
-            {pinging ? 'Pinging...' : 'Refresh status'}
+          <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={refreshing}>
+            <RefreshCw size={17} className={refreshing ? 'spin' : ''} />
+            {refreshing ? 'Refreshing...' : 'Refresh status'}
           </button>
         }
       />
+
+      {!device.linked ? (
+        <div className="alert alert-info" role="note">
+          <span className="alert-icon">
+            <Radio size={19} />
+          </span>
+          <div>
+            <strong>No device linked</strong>
+            <p>Ask an administrator to register a meter for your household before telemetry can arrive.</p>
+          </div>
+        </div>
+      ) : null}
 
       {message ? (
         <div className="alert alert-info" role="status">
@@ -73,17 +146,35 @@ const DeviceStatus = () => {
             <Radio size={19} />
           </span>
           <div>
-            <strong>Demo action completed</strong>
+            <strong>Status refreshed</strong>
             <p>{message}</p>
           </div>
         </div>
       ) : null}
 
       <section className="stats-grid">
-        <StatCard label="Connectivity" value={device.status === 'online' ? 'Online' : 'Offline'} hint={`Last seen ${device.lastSeen}`} icon={Wifi} tone={device.status === 'online' ? 'green' : 'red'} />
-        <StatCard label="Pump access" value={device.pumpStatus === 'restricted' ? 'Restricted' : 'Allowed'} hint={`Device ${device.deviceId}`} icon={Power} tone={device.pumpStatus === 'restricted' ? 'red' : 'green'} />
-        <StatCard label="Signal strength" value={`${device.signal} dBm`} hint="Last heartbeat" icon={Signal} tone="blue" />
-        <StatCard label="Readings today" value={device.readingsToday} hint={`Flow rate ${device.flowRate}`} icon={Activity} tone="teal" />
+        <StatCard
+          label="Connectivity"
+          value={device.status === 'online' ? 'Online' : 'Offline'}
+          hint={`Last seen ${device.lastSeen}`}
+          icon={Wifi}
+          tone={device.status === 'online' ? 'green' : 'red'}
+        />
+        <StatCard
+          label="Pump access"
+          value={pumpLabel}
+          hint={`Device ${device.deviceId || 'not linked'}`}
+          icon={Power}
+          tone={pumpTone}
+        />
+        <StatCard label="Signal strength" value={formatSignal(device.signal)} hint="Last heartbeat" icon={Signal} tone="blue" />
+        <StatCard
+          label="Readings today"
+          value={device.readingsToday || 0}
+          hint={`Flow rate ${device.flowRate || 'not reported'}`}
+          icon={Activity}
+          tone="teal"
+        />
       </section>
 
       <section className="grid-2">
@@ -91,7 +182,7 @@ const DeviceStatus = () => {
           <div className="card-header">
             <div>
               <h3 className="card-title">Meter details</h3>
-              <p className="card-subtitle">{device.name}</p>
+              <p className="card-subtitle">{device.name || 'No device linked'}</p>
             </div>
             <StatusBadge status={device.status} />
           </div>
@@ -101,37 +192,41 @@ const DeviceStatus = () => {
               <dt>
                 <Cpu size={15} /> Device ID
               </dt>
-              <dd>{device.deviceId}</dd>
+              <dd>{device.deviceId || 'Not linked'}</dd>
             </div>
             <div>
               <dt>Household</dt>
-              <dd>{device.household}</dd>
+              <dd>{device.household || 'Household'}</dd>
             </div>
             <div>
               <dt>
                 <Gauge size={15} /> Firmware
               </dt>
-              <dd>{device.firmware}</dd>
+              <dd>{device.firmware || 'Not reported'}</dd>
             </div>
             <div>
               <dt>IP address</dt>
-              <dd>{device.ipAddress}</dd>
+              <dd>{device.ipAddress || 'Not reported'}</dd>
             </div>
             <div>
               <dt>Installed on</dt>
-              <dd>{device.installedOn}</dd>
+              <dd>{device.installedOn || 'Unknown'}</dd>
             </div>
             <div>
               <dt>Uptime</dt>
-              <dd>{device.uptime}</dd>
+              <dd>{device.uptime || 'Not reported'}</dd>
+            </div>
+            <div>
+              <dt>Last error</dt>
+              <dd>{device.error || 'None reported'}</dd>
             </div>
           </dl>
 
           <div className="device-note">
             <Radio size={16} />
             <span>
-              The backend rejects pump commands when the household is over its allowance. Device heartbeats keep this
-              status current.
+              Pump authorization is decided by the backend from unpaid penalties and allowance state. Device heartbeats and
+              acknowledgements keep this status current.
             </span>
           </div>
         </article>
@@ -147,24 +242,28 @@ const DeviceStatus = () => {
           </div>
           <span className="badge badge-info">
             <Activity size={13} />
-            {device.activity.length} events
+            {device.activity?.length || 0} events
           </span>
         </div>
 
-        <ol className="timeline">
-          {device.activity.map((event) => (
-            <li key={event.id} className={`timeline-item timeline-${event.tone}`}>
-              <span className="timeline-dot" aria-hidden="true" />
-              <div className="timeline-content">
-                <div>
-                  <strong>{event.label}</strong>
-                  <span>{event.time}</span>
+        {device.activity?.length ? (
+          <ol className="timeline">
+            {device.activity.map((event) => (
+              <li key={event.id} className={`timeline-item timeline-${event.tone}`}>
+                <span className="timeline-dot" aria-hidden="true" />
+                <div className="timeline-content">
+                  <div>
+                    <strong>{event.label}</strong>
+                    <span>{event.time}</span>
+                  </div>
+                  <p>{event.detail}</p>
                 </div>
-                <p>{event.detail}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <EmptyState title="No activity yet" message="Heartbeats and readings will appear after the device connects." />
+        )}
       </section>
     </div>
   );

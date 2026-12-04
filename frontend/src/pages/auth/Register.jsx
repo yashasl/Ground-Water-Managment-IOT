@@ -15,6 +15,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { demoMode } from '../../utils/withMockFallback';
 
 const initialForm = {
   name: '',
@@ -146,10 +147,12 @@ const Register = () => {
             </div>
           </div>
 
-          <div className="auth-callout">
-            <strong>Demo account available</strong>
-            <span>You can also explore the interface from the login page without creating an account.</span>
-          </div>
+          {demoMode ? (
+            <div className="auth-callout">
+              <strong>Demo account available</strong>
+              <span>You can also explore the interface from the login page without creating an account.</span>
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -318,8 +321,10 @@ const Register = () => {
             </div>
 
             <p className="form-hint">
-              Use at least 8 characters with uppercase, lowercase, and a number. Demo mode stores the session only in
-              this browser.
+              Use at least 8 characters with uppercase, lowercase, and a number.{' '}
+              {demoMode
+                ? 'Demo mode stores the session only in this browser.'
+                : 'Your session is stored in this browser and validated by the backend.'}
             </p>
 
             <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
@@ -332,7 +337,11 @@ const Register = () => {
             Already have an account? <Link to="/login">Sign in</Link>
           </p>
         </div>
-        <p className="auth-legal">Demo environment · No real payments, pump commands, or water data are processed.</p>
+        <p className="auth-legal">
+          {demoMode
+            ? 'Demo environment · No real payments, pump commands, or water data are processed.'
+            : 'Your account data is stored by the Groundwater Management API. Payments use the backend Razorpay integration.'}
+        </p>
       </section>
     </div>
   );

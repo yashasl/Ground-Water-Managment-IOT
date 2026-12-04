@@ -13,6 +13,7 @@ const router = express.Router();
 router.use(authenticate, requireAdmin);
 
 router.get('/dashboard', adminController.getDashboard);
+router.get('/households', adminController.listHouseholds);
 router.get('/users', adminController.listUsers);
 router.put('/users/:userId/status', setAccountStatusValidation, validateRequest, adminController.setAccountStatus);
 router.get('/devices', adminController.listDevicesAdmin);

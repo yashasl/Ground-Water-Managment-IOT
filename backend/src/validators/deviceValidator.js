@@ -14,6 +14,11 @@ const createDeviceValidation = [
     .trim()
     .notEmpty()
     .withMessage('MQTT client ID must not be empty.'),
+  body('user_id')
+    .notEmpty()
+    .withMessage('Household user ID is required.')
+    .isUUID()
+    .withMessage('Household user ID must be a valid UUID.'),
 ];
 
 const updateDeviceStatusValidation = [
@@ -24,6 +29,10 @@ const updateDeviceStatusValidation = [
     .optional({ checkFalsy: true })
     .isISO8601()
     .withMessage('Last seen must be ISO 8601.'),
+  body('pump_state')
+    .optional({ checkFalsy: true })
+    .isIn(['allowed', 'restricted', 'unknown'])
+    .withMessage('Pump state must be allowed, restricted, or unknown.'),
 ];
 
 const pumpCommandValidation = [
@@ -37,8 +46,17 @@ const pumpCommandValidation = [
     .withMessage('Expires at must be ISO 8601.'),
 ];
 
+const acknowledgeCommandValidation = [
+  body('status')
+    .notEmpty()
+    .withMessage('Acknowledgement status is required.')
+    .isIn(['acknowledged', 'failed', 'expired'])
+    .withMessage('Acknowledgement status must be acknowledged, failed, or expired.'),
+];
+
 module.exports = {
   createDeviceValidation,
   updateDeviceStatusValidation,
   pumpCommandValidation,
+  acknowledgeCommandValidation,
 };

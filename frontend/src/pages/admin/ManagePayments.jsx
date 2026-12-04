@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, CreditCard, ReceiptText, Search, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CreditCard, ReceiptText, Search, XCircle } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -15,6 +15,7 @@ const ManagePayments = () => {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selected, setSelected] = useState(null);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -24,6 +25,15 @@ const ManagePayments = () => {
       .then((result) => {
         if (active) {
           setPayments(result);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setLoadError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load the payment register.',
+          );
         }
       })
       .finally(() => {
@@ -63,7 +73,8 @@ const ManagePayments = () => {
   const paid = payments.filter((payment) => payment.status === 'paid');
   const totalCollected = paid.reduce((sum, payment) => sum + payment.amount, 0);
   const failedCount = payments.filter((payment) => payment.status === 'failed').length;
-  const notDueCount = payments.filter((payment) => payment.status === 'not due').length;
+  const refundedCount = payments.filter((payment) => payment.status === 'refunded').length;
+  const pendingCount = payments.filter((payment) => ['created', 'pending'].includes(payment.status)).length;
   const averagePayment = paid.length ? totalCollected / paid.length : 0;
 
   return (
@@ -71,14 +82,26 @@ const ManagePayments = () => {
       <PageHeader
         eyebrow="Collections"
         title="Payment register"
-        subtitle="Review demo transactions across households, including successful, failed, and not-due records."
+        subtitle="Review Razorpay orders and verified transactions across households, including failed and refunded records."
       />
 
+      {loadError ? (
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Payment data unavailable</strong>
+            <p>{loadError}</p>
+          </div>
+        </div>
+      ) : null}
+
       <section className="stats-grid">
-        <StatCard label="Total collected" value={formatCurrency(totalCollected)} hint={`${paid.length} successful demo payments`} icon={CreditCard} tone="green" />
+        <StatCard label="Total collected" value={formatCurrency(totalCollected)} hint={`${paid.length} verified payments`} icon={CreditCard} tone="green" />
         <StatCard label="Average payment" value={formatCurrency(averagePayment)} hint="Per successful transaction" icon={ReceiptText} tone="blue" />
-        <StatCard label="Failed attempts" value={failedCount} hint="No money moved" icon={XCircle} tone="red" />
-        <StatCard label="Not due" value={notDueCount} hint="Current cycle records" icon={CheckCircle2} tone="teal" />
+        <StatCard label="Failed attempts" value={failedCount} hint={`${pendingCount} order${pendingCount === 1 ? '' : 's'} pending`} icon={XCircle} tone="red" />
+        <StatCard label="Refunded" value={refundedCount} hint="Gateway refund processed" icon={CheckCircle2} tone="teal" />
       </section>
 
       <section className="card">
@@ -100,9 +123,10 @@ const ManagePayments = () => {
             </div>
             <select className="form-select toolbar-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter payment status">
               <option value="all">All statuses</option>
+              <option value="created">Created</option>
               <option value="paid">Paid</option>
               <option value="failed">Failed</option>
-              <option value="not due">Not due</option>
+              <option value="refunded">Refunded</option>
             </select>
           </div>
         </div>
@@ -196,13 +220,17 @@ const ManagePayments = () => {
                 <dd>{selected.method}</dd>
               </div>
               <div>
+                <dt>Razorpay payment ID</dt>
+                <dd className="table-mono">{selected.razorpayPaymentId || 'Not captured'}</dd>
+              </div>
+              <div>
                 <dt>Recorded on</dt>
                 <dd>{selected.paidOn}</dd>
               </div>
             </dl>
             <div className="demo-checkout-note">
               <CreditCard size={16} />
-              <span>Demo transaction only. No gateway order or signature was created.</span>
+              <span>Amount and status are read from the backend payment record. Checkout verification must confirm success.</span>
             </div>
           </>
         ) : null}

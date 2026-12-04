@@ -8,9 +8,15 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "db:init": "node scripts/initDb.js",
+    "db:migrate": "node scripts/migrateDb.js",
+    "db:seed": "node scripts/seedDb.js",
+    "db:setup": "npm run db:init && npm run db:seed",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage --runInBand"
+    "test:coverage": "jest --coverage --runInBand",
+    "test:integration": "jest --runInBand tests/integration",
+    "test:hardware": "jest --runInBand tests/hardware"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -23,7 +29,6 @@
     "jsonwebtoken": "^9.0.3",
     "mqtt": "^5.17.0",
     "node-cron": "^4.6.0",
-    "pg": "^8.23.1",
     "razorpay": "^2.9.8"
   },
   "devDependencies": {
@@ -32,11 +37,14 @@
     "supertest": "^7.3.2"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^22.16.0 || >=23.11.0"
   },
   "jest": {
     "testEnvironment": "node",
     "clearMocks": true,
+    "setupFiles": [
+      "<rootDir>/tests/setupEnv.js"
+    ],
     "collectCoverageFrom": [
       "src/**/*.js"
     ]

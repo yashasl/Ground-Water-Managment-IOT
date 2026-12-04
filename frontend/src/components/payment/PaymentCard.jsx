@@ -52,7 +52,7 @@ const PaymentCard = ({ penalty, onPay, paying = false }) => {
 
       <div className="demo-checkout-note">
         <Info size={16} />
-        <span>Demo checkout only. A Razorpay test-mode integration will be wired in the payment phase.</span>
+        <span>The backend creates the Razorpay order. The browser only opens Checkout and sends the signed result back for verification.</span>
       </div>
 
       <PaymentButton onClick={onPay} loading={paying} variant="primary">
@@ -61,7 +61,7 @@ const PaymentCard = ({ penalty, onPay, paying = false }) => {
 
       <p className="payment-receipt-note">
         <ReceiptText size={14} />
-        A demo receipt is generated after every simulated payment.
+        Payment history updates only after backend signature and amount verification.
       </p>
     </article>
   );

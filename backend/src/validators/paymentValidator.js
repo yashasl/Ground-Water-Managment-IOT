@@ -2,14 +2,17 @@ const { body } = require('express-validator');
 
 const createPaymentValidation = [
   body('penalty_id')
+    .customSanitizer((value, { req }) => value || req.body.penaltyId)
     .notEmpty()
+    .withMessage('Penalty ID is required.')
     .isUUID()
-    .withMessage('Valid penalty ID is required.'),
+    .withMessage('Penalty ID must be a valid UUID.'),
+  // Amount is intentionally accepted but ignored. The backend always reads
+  // the payable amount from the stored penalty.
   body('amount')
+    .optional()
     .isNumeric()
-    .withMessage('Amount must be a number.')
-    .isFloat({ min: 0.01 })
-    .withMessage('Amount must be positive.'),
+    .withMessage('Amount must be a number when supplied.'),
   body('currency')
     .optional({ checkFalsy: true })
     .isLength({ min: 3, max: 3 })
@@ -18,9 +21,15 @@ const createPaymentValidation = [
 ];
 
 const verifyPaymentValidation = [
-  body('order_id').notEmpty().withMessage('Order ID is required.'),
-  body('payment_id').notEmpty().withMessage('Payment ID is required.'),
-  body('signature').notEmpty().withMessage('Signature is required.'),
+  body('order_id')
+    .custom((value, { req }) => Boolean(value || req.body.orderId))
+    .withMessage('Order ID is required.'),
+  body('payment_id')
+    .custom((value, { req }) => Boolean(value || req.body.paymentId))
+    .withMessage('Payment ID is required.'),
+  body('signature')
+    .notEmpty()
+    .withMessage('Signature is required.'),
 ];
 
 module.exports = {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CalendarDays,
   CheckCircle2,
@@ -12,117 +12,190 @@ import {
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import Loader from '../../components/common/Loader';
-import Modal from '../../components/common/Modal';
-import StatusBadge from '../../components/common/StatusBadge';
 import PaymentCard from '../../components/payment/PaymentCard';
 import PaymentHistory from '../../components/payment/PaymentHistory';
 import paymentService from '../../services/paymentService';
+import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { getRazorpayKeyId, loadRazorpayCheckout } from '../../utils/razorpay';
+
+const emptySummary = {
+  outstanding: 0,
+  totalPaid: 0,
+  paidThisYear: 0,
+  lastPaymentAmount: 0,
+  lastPaymentDate: null,
+  nextDue: null,
+};
 
 const PaymentPage = () => {
+  const { user } = useAuth();
   const [penalty, setPenalty] = useState(null);
   const [payments, setPayments] = useState([]);
-  const [summary, setSummary] = useState(null);
+  const [summary, setSummary] = useState(emptySummary);
+  const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState('');
   const [message, setMessage] = useState(null);
 
-  useEffect(() => {
-    let active = true;
+  const loadData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
+    setError('');
 
-    Promise.all([
-      paymentService.getOutstandingPenalty(),
-      paymentService.getHistory(),
-      paymentService.getSummary(),
-    ])
-      .then(([penaltyResult, historyResult, summaryResult]) => {
-        if (!active) {
-          return;
-        }
+    try {
+      const [penaltyResult, historyResult, summaryResult, configResult] = await Promise.all([
+        paymentService.getOutstandingPenalty(),
+        paymentService.getHistory(),
+        paymentService.getSummary(),
+        paymentService.getConfig(),
+      ]);
 
-        setPenalty(penaltyResult);
-        setPayments(historyResult);
-        setSummary(summaryResult);
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+      setPenalty(penaltyResult);
+      setPayments(historyResult);
+      setSummary(summaryResult || emptySummary);
+      setConfig(configResult);
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          requestError.message ||
+          'Unable to load payments. Check that the API is running.',
+      );
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
   }, []);
 
-  const handleSimulate = async (outcome) => {
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handlePay = async () => {
     if (!penalty || processing) {
       return;
     }
 
-    setProcessing(true);
+    const keyId = getRazorpayKeyId();
 
-    await new Promise((resolve) => {
-      setTimeout(resolve, 850);
-    });
-
-    const paidOn = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    const orderId = `order_demo_${Date.now().toString(36)}`;
-    const recordId = `PAY-${new Date().getFullYear()}-${String(payments.length + 1).padStart(3, '0')}`;
-
-    if (outcome === 'success') {
-      const paidPayment = {
-        id: recordId,
-        orderId,
-        period: penalty.period,
-        amount: penalty.amount,
-        status: 'paid',
-        paidOn,
-        method: 'Razorpay (demo)',
-        receipt: `RCPT-1042-${recordId.slice(-2)}`,
-      };
-
-      setPayments((current) => [paidPayment, ...current]);
-      setPenalty((current) => ({ ...current, status: 'paid' }));
-      setSummary((current) => ({
-        ...current,
-        totalPaid: current.totalPaid + penalty.amount,
-        paidThisYear: current.paidThisYear + 1,
-        lastPaymentAmount: penalty.amount,
-        lastPaymentDate: paidOn,
-        outstanding: 0,
-      }));
-      setMessage({
-        type: 'success',
-        title: 'Demo payment successful',
-        text: `${formatCurrency(penalty.amount)} was simulated for ${penalty.id}. No real money moved.`,
-      });
-    } else {
-      const failedPayment = {
-        id: recordId,
-        orderId,
-        period: penalty.period,
-        amount: penalty.amount,
-        status: 'failed',
-        paidOn,
-        method: 'Card (demo)',
-        receipt: '-',
-      };
-
-      setPayments((current) => [failedPayment, ...current]);
+    if (!keyId) {
       setMessage({
         type: 'danger',
-        title: 'Demo payment failed',
-        text: 'The simulated checkout failed. The penalty remains outstanding and no money moved.',
+        title: 'Razorpay key is missing',
+        text: 'Set VITE_RAZORPAY_KEY_ID in frontend/.env to the public Razorpay key ID, then restart Vite.',
       });
+      return;
     }
 
-    setProcessing(false);
-    setModalOpen(false);
+    if (config?.keyId && config.keyId !== keyId) {
+      setMessage({
+        type: 'danger',
+        title: 'Razorpay key mismatch',
+        text: 'VITE_RAZORPAY_KEY_ID does not match the key configured on the backend. Correct the environment files and restart both services before paying.',
+      });
+      return;
+    }
+
+    setProcessing(true);
+    setMessage(null);
+
+    try {
+      const orderData = await paymentService.createOrder(penalty.id);
+      const RazorpayCheckout = await loadRazorpayCheckout();
+      const order = orderData.order;
+
+      if (!order?.id) {
+        throw new Error('The backend did not return a Razorpay order ID.');
+      }
+
+      const checkout = new RazorpayCheckout({
+        key: keyId,
+        amount: Number(order.amount),
+        currency: order.currency || 'INR',
+        name: 'Groundwater Management',
+        description: `Water penalty ${penalty.period || penalty.id}`,
+        order_id: order.id,
+        prefill: {
+          name: user?.name || '',
+          email: user?.email || '',
+        },
+        notes: {
+          penaltyId: penalty.id,
+          householdId: user?.id || '',
+        },
+        theme: {
+          color: '#1474c4',
+        },
+        handler: async (response) => {
+          setProcessing(true);
+
+          try {
+            const result = await paymentService.verifyPayment({
+              orderId: response.razorpay_order_id,
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+            });
+
+            const pumpRestricted = result?.pumpStatus?.pumpStatus === 'restricted';
+            setMessage({
+              type: 'success',
+              title: 'Payment verified',
+              text: pumpRestricted
+                ? 'This penalty is paid, but the pump stays restricted because another unpaid penalty remains.'
+                : 'Razorpay signature and amount were verified. The penalty is cleared and the pump authorization was re-checked.',
+            });
+            await loadData({ silent: true });
+          } catch (verificationError) {
+            setMessage({
+              type: 'danger',
+              title: 'Payment verification failed',
+              text:
+                verificationError.response?.data?.message ||
+                verificationError.message ||
+                'The payment could not be verified. Do not retry blindly; check the Razorpay dashboard and the local payment records.',
+            });
+            await loadData({ silent: true });
+          } finally {
+            setProcessing(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setProcessing(false);
+          },
+        },
+      });
+
+      checkout.on('payment.failed', (response) => {
+        setProcessing(false);
+        setMessage({
+          type: 'danger',
+          title: 'Razorpay payment failed',
+          text:
+            response.error?.description ||
+            response.error?.reason ||
+            'The checkout failed. The penalty was not marked paid.',
+        });
+      });
+
+      checkout.open();
+    } catch (checkoutError) {
+      setProcessing(false);
+      setMessage({
+        type: 'danger',
+        title: 'Unable to start checkout',
+        text:
+          checkoutError.response?.data?.message ||
+          checkoutError.message ||
+          'Razorpay Checkout could not be opened.',
+      });
+    }
   };
 
-  if (loading || !penalty || !summary) {
+  if (loading) {
     return (
       <div className="page">
         <Loader label="Loading payments and penalties..." />
@@ -130,19 +203,35 @@ const PaymentPage = () => {
     );
   }
 
+  const testMode = config?.testMode !== false;
+  const configured = Boolean(config?.configured);
+  const additionalOutstanding = Number(summary.outstanding || 0) - Number(penalty?.amount || 0);
+
   return (
     <div className="page">
       <PageHeader
         eyebrow="Billing"
         title="Payments & penalties"
-        subtitle="Review outstanding penalties, simulate a checkout, and keep a clear record of every transaction."
+        subtitle="Pay a verified penalty through Razorpay. The backend recalculates the amount and re-checks pump restrictions after payment."
         actions={
-          <span className="badge badge-info">
+          <span className={`badge ${configured ? 'badge-info' : 'badge-warning'}`}>
             <ShieldCheck size={13} />
-            Demo payment mode
+            {configured ? (testMode ? 'Razorpay test mode' : 'Razorpay live mode') : 'Razorpay not configured'}
           </span>
         }
       />
+
+      {error ? (
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <XCircle size={19} />
+          </span>
+          <div>
+            <strong>Payment data unavailable</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      ) : null}
 
       {message ? (
         <div className={`alert alert-${message.type}`} role="status">
@@ -156,22 +245,55 @@ const PaymentPage = () => {
         </div>
       ) : null}
 
+      {!configured && !error ? (
+        <div className="alert alert-warning" role="note">
+          <span className="alert-icon">
+            <Info size={19} />
+          </span>
+          <div>
+            <strong>Razorpay backend credentials are missing</strong>
+            <p>
+              Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in backend/.env, then restart the API.
+              No order can be created until then.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <section className="stats-grid">
         <StatCard
           label="Outstanding penalty"
           value={formatCurrency(summary.outstanding)}
-          hint={penalty.status === 'unpaid' ? `Due ${penalty.dueDate}` : 'No unpaid penalty'}
+          hint={penalty ? `Next due ${penalty.dueDate}` : 'No unpaid penalty'}
           icon={Wallet}
           tone={summary.outstanding ? 'red' : 'green'}
         />
-        <StatCard label="Total paid" value={formatCurrency(summary.totalPaid)} hint={`${summary.paidThisYear} successful demo payments`} icon={CreditCard} tone="teal" />
-        <StatCard label="Last payment" value={formatCurrency(summary.lastPaymentAmount)} hint={summary.lastPaymentDate} icon={ReceiptText} tone="blue" />
-        <StatCard label="Next due date" value={summary.nextDue} hint="Current cycle penalty" icon={CalendarDays} tone="amber" />
+        <StatCard
+          label="Total paid"
+          value={formatCurrency(summary.totalPaid)}
+          hint={`${summary.paidThisYear} verified payment${summary.paidThisYear === 1 ? '' : 's'} this year`}
+          icon={CreditCard}
+          tone="teal"
+        />
+        <StatCard
+          label="Last payment"
+          value={formatCurrency(summary.lastPaymentAmount)}
+          hint={summary.lastPaymentDate ? new Date(summary.lastPaymentDate).toLocaleDateString('en-IN') : 'No payment yet'}
+          icon={ReceiptText}
+          tone="blue"
+        />
+        <StatCard
+          label="Next due date"
+          value={summary.nextDue || 'No penalty due'}
+          hint="Current cycle penalty"
+          icon={CalendarDays}
+          tone="amber"
+        />
       </section>
 
       <section className="payment-layout">
-        {penalty.status === 'unpaid' ? (
-          <PaymentCard penalty={penalty} onPay={() => setModalOpen(true)} />
+        {penalty ? (
+          <PaymentCard penalty={penalty} onPay={handlePay} paying={processing} />
         ) : (
           <article className="card payment-paid-card">
             <span className="payment-paid-icon">
@@ -179,18 +301,17 @@ const PaymentPage = () => {
             </span>
             <h3>No outstanding penalty</h3>
             <p>
-              {penalty.id} has been marked as paid in this demo session. Your household remains within the restricted
-              pump policy until the backend confirms the payment.
+              There is no unpaid penalty for this household. Water usage and payment records remain available below.
             </p>
-            <StatusBadge status={penalty.status} />
+            <span className="badge badge-success">All clear</span>
           </article>
         )}
 
         <article className="card payment-side-card">
           <div className="card-header">
             <div>
-              <h3 className="card-title">How demo checkout works</h3>
-              <p className="card-subtitle">No Razorpay keys are used in the frontend</p>
+              <h3 className="card-title">How Razorpay checkout works</h3>
+              <p className="card-subtitle">The backend remains the source of truth</p>
             </div>
           </div>
 
@@ -198,33 +319,49 @@ const PaymentPage = () => {
             <li>
               <span>1</span>
               <div>
-                <strong>Review the penalty</strong>
-                <p>Excess litres × the configured rate produce the amount due.</p>
+                <strong>Backend creates the order</strong>
+                <p>The payable amount is read from the stored penalty in SQLite.</p>
               </div>
             </li>
             <li>
               <span>2</span>
               <div>
-                <strong>Simulate a result</strong>
-                <p>Choose a successful or failed checkout in the demo dialog.</p>
+                <strong>Razorpay Checkout opens</strong>
+                <p>Only the public Razorpay key ID is used in the browser. The key secret never reaches the frontend.</p>
               </div>
             </li>
             <li>
               <span>3</span>
               <div>
-                <strong>Receipt is recorded locally</strong>
-                <p>Payment history updates immediately for this browser session.</p>
+                <strong>Signature and amount are verified</strong>
+                <p>
+                  The backend verifies the signature, fetches the captured payment, clears the penalty, and re-checks all
+                  remaining restrictions before authorizing the pump.
+                </p>
               </div>
             </li>
           </ol>
 
-          <div className="demo-checkout-note">
-            <Info size={16} />
-            <span>
-              The production payment flow will create a backend order, verify the Razorpay signature, and only then
-              update the penalty status.
-            </span>
-          </div>
+          {additionalOutstanding > 0.01 ? (
+            <div className="demo-checkout-note">
+              <Info size={16} />
+              <span>
+                Another unpaid penalty of {formatCurrency(additionalOutstanding)} remains. Paying this penalty clears one
+                record, then the backend re-checks whether the pump can be authorized.
+              </span>
+            </div>
+          ) : (
+            <div className="demo-checkout-note">
+              <Info size={16} />
+              <span>
+                {!configured
+                  ? 'Razorpay credentials are not configured on the backend. No checkout can be started.'
+                  : testMode
+                    ? 'Razorpay test mode does not move real money. Use Razorpay test cards or UPI test credentials.'
+                    : 'Razorpay live mode is enabled. A successful payment moves real money and is verified by the backend.'}
+              </span>
+            </div>
+          )}
         </article>
       </section>
 
@@ -232,62 +369,12 @@ const PaymentPage = () => {
         <div className="card-header">
           <div>
             <h3 className="card-title">Payment history</h3>
-            <p className="card-subtitle">Successful, failed, and pending demo transactions</p>
+            <p className="card-subtitle">Orders, verified payments, failures, and refunds</p>
           </div>
           <span className="badge badge-neutral">{payments.length} records</span>
         </div>
         <PaymentHistory payments={payments} />
       </section>
-
-      <Modal
-        open={modalOpen}
-        onClose={() => {
-          if (!processing) {
-            setModalOpen(false);
-          }
-        }}
-        title="Demo checkout"
-        subtitle={`Penalty ${penalty.id} · ${formatCurrency(penalty.amount)}`}
-        footer={
-          <>
-            <button type="button" className="btn btn-ghost" onClick={() => setModalOpen(false)} disabled={processing}>
-              Cancel
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => handleSimulate('failure')} disabled={processing}>
-              <XCircle size={17} />
-              Simulate failure
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => handleSimulate('success')} disabled={processing}>
-              {processing ? <span className="spinner spinner-sm" aria-hidden="true" /> : <CheckCircle2 size={17} />}
-              {processing ? 'Processing...' : 'Simulate success'}
-            </button>
-          </>
-        }
-      >
-        <div className="checkout-summary">
-          <div>
-            <span>Amount</span>
-            <strong>{formatCurrency(penalty.amount)}</strong>
-          </div>
-          <div>
-            <span>Excess usage</span>
-            <strong>{penalty.excess.toLocaleString('en-IN')} L</strong>
-          </div>
-          <div>
-            <span>Rate</span>
-            <strong>{formatCurrency(penalty.rate)} / L</strong>
-          </div>
-        </div>
-        <div className="alert alert-warning" role="note">
-          <span className="alert-icon">
-            <Info size={18} />
-          </span>
-          <div>
-            <strong>This is a simulated checkout</strong>
-            <p>No payment gateway is contacted and no money moves. Choose a result to update the demo payment history.</p>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 };

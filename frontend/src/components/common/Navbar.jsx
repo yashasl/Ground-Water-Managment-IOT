@@ -63,9 +63,14 @@ const Navbar = ({ onMenuClick }) => {
           </span>
         ) : null}
 
-        <button type="button" className="btn btn-icon btn-ghost notification-button" aria-label="Notifications" title="Notifications are demo-only">
+        <button
+          type="button"
+          className="btn btn-icon btn-ghost notification-button"
+          aria-label="Notifications are not available yet"
+          title="Notifications are not available yet"
+          disabled
+        >
           <Bell size={19} />
-          <span className="notification-dot" />
         </button>
 
         <div className="topbar-user">

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { demoMode } from '../../utils/withMockFallback';
 
 const userNavigation = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -87,8 +88,12 @@ const Sidebar = ({ open, onClose }) => {
         <div className="sidebar-note">
           <ShieldCheck size={17} />
           <div>
-            <strong>Demo workspace</strong>
-            <span>Interface data is simulated until the API is connected.</span>
+            <strong>{demoMode ? 'Demo workspace' : 'Secure workspace'}</strong>
+            <span>
+              {demoMode
+                ? 'Interface data is simulated until the API is connected.'
+                : 'Readings, penalties, payments, and pump status are loaded from the backend.'}
+            </span>
           </div>
         </div>
         <button type="button" className="sidebar-logout" onClick={handleLogout}>

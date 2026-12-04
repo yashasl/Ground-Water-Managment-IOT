@@ -1,15 +1,14 @@
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 
 const setAllowanceValidation = [
-  body('user_id')
-    .notEmpty()
+  param('userId')
     .isUUID()
-    .withMessage('Valid user ID is required.'),
+    .withMessage('Valid household user ID is required.'),
   body('monthly_allowance_litres')
     .isNumeric()
     .withMessage('Monthly allowance must be a number.')
-    .isFloat({ min: 0 })
-    .withMessage('Monthly allowance must be non-negative.'),
+    .isFloat({ gt: 0 })
+    .withMessage('Monthly allowance must be greater than zero.'),
   body('penalty_rate_per_litre')
     .optional({ checkFalsy: true })
     .isNumeric()

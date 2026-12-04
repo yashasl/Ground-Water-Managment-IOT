@@ -16,6 +16,7 @@ const badgeTones = {
   warning: 'warning',
   waived: 'info',
   created: 'info',
+  refunded: 'warning',
 };
 
 const StatusBadge = ({ status, label }) => {

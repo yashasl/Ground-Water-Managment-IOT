@@ -17,6 +17,8 @@ const ManagePenalties = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState('');
+  const [actingId, setActingId] = useState(null);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -26,6 +28,15 @@ const ManagePenalties = () => {
       .then((result) => {
         if (active) {
           setPenalties(result);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setLoadError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load penalties.',
+          );
         }
       })
       .finally(() => {
@@ -53,10 +64,29 @@ const ManagePenalties = () => {
     });
   }, [penalties, query, statusFilter]);
 
-  const updateStatus = (penalty, status) => {
-    setPenalties((current) => current.map((item) => (item.id === penalty.id ? { ...item, status } : item)));
-    setSelected((current) => (current?.id === penalty.id ? { ...current, status } : current));
-    setNotice(`${penalty.id} was marked ${status} in this demo session.`);
+  const updateStatus = async (penalty, status) => {
+    setActingId(penalty.id);
+
+    try {
+      if (status === 'paid') {
+        await adminService.markPenaltyPaid(penalty.id);
+      } else if (status === 'waived') {
+        await adminService.waivePenalty(penalty.id);
+      }
+
+      const refreshed = await adminService.getPenalties();
+      setPenalties(refreshed);
+      setSelected((current) => (current ? refreshed.find((item) => item.id === current.id) || null : null));
+      setNotice(
+        status === 'paid'
+          ? `${penalty.id} was marked paid and pump restrictions were re-checked. No Razorpay payment record was created by this manual action.`
+          : `${penalty.id} was waived and pump restrictions were re-checked.`,
+      );
+    } catch (error) {
+      setNotice(error.response?.data?.message || error.message || 'Unable to update the penalty.');
+    } finally {
+      setActingId(null);
+    }
   };
 
   if (loading) {
@@ -77,8 +107,20 @@ const ManagePenalties = () => {
       <PageHeader
         eyebrow="Enforcement"
         title="Penalties"
-        subtitle="Review excess-usage penalties, mark demo payments, and waive charges when an administrator approves."
+        subtitle="Review excess-usage penalties, record manually settled charges, and waive charges when an administrator approves."
       />
+
+      {loadError ? (
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Penalty data unavailable</strong>
+            <p>{loadError}</p>
+          </div>
+        </div>
+      ) : null}
 
       {notice ? (
         <div className="alert alert-success" role="status">
@@ -161,8 +203,13 @@ const ManagePenalties = () => {
                           View
                         </button>
                         {penalty.status === 'unpaid' ? (
-                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => updateStatus(penalty, 'paid')}>
-                            Mark paid
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => updateStatus(penalty, 'paid')}
+                            disabled={actingId === penalty.id}
+                          >
+                            {actingId === penalty.id ? 'Updating...' : 'Mark paid'}
                           </button>
                         ) : null}
                       </div>
@@ -190,11 +237,11 @@ const ManagePenalties = () => {
               </button>
               {selected.status === 'unpaid' ? (
                 <>
-                  <button type="button" className="btn btn-secondary" onClick={() => updateStatus(selected, 'waived')}>
+                  <button type="button" className="btn btn-secondary" onClick={() => updateStatus(selected, 'waived')} disabled={actingId === selected.id}>
                     <ShieldOff size={17} />
                     Waive
                   </button>
-                  <button type="button" className="btn btn-primary" onClick={() => updateStatus(selected, 'paid')}>
+                  <button type="button" className="btn btn-primary" onClick={() => updateStatus(selected, 'paid')} disabled={actingId === selected.id}>
                     <CheckCircle2 size={17} />
                     Mark paid
                   </button>
@@ -244,7 +291,10 @@ const ManagePenalties = () => {
             </dl>
             <div className="demo-checkout-note">
               <AlertTriangle size={16} />
-              <span>This penalty register is simulated. Payment verification will be handled by the backend phase.</span>
+              <span>
+                Marking a penalty paid records a manual settlement only. Razorpay payments should be completed from the household
+                billing page so the order, signature, and payment record stay linked.
+              </span>
             </div>
           </>
         ) : null}

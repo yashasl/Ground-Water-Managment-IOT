@@ -16,28 +16,26 @@ const errorMiddleware = (error, req, res, next) => {
     message = 'Malformed JSON request body.';
   }
 
-  if (error.code === '23505') {
+  if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
     statusCode = 409;
     code = 'DUPLICATE_RESOURCE';
     message = 'A record with the same unique value already exists.';
   }
 
-  if (error.code === '23503') {
+  if (error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
     statusCode = 409;
     code = 'RELATED_RESOURCE_CONFLICT';
     message = 'This operation conflicts with a related record.';
   }
 
-  if (error.code === '23514') {
+  if (
+    error.code === 'SQLITE_CONSTRAINT_CHECK' ||
+    error.code === 'SQLITE_CONSTRAINT_NOTNULL' ||
+    error.code === 'SQLITE_CONSTRAINT'
+  ) {
     statusCode = 400;
     code = 'CONSTRAINT_VIOLATION';
     message = 'A database constraint rejected the supplied values.';
-  }
-
-  if (error.code === '22P02') {
-    statusCode = 400;
-    code = 'INVALID_INPUT';
-    message = 'One or more identifiers or values are invalid.';
   }
 
   if (statusCode >= 500) {

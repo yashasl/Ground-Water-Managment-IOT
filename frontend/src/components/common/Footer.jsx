@@ -1,8 +1,10 @@
+import { demoMode } from '../../utils/withMockFallback';
+
 const Footer = () => {
   return (
     <footer className="app-footer">
       <span>Groundwater Management System</span>
-      <span>Demo interface · Phase 2 frontend</span>
+      <span>{demoMode ? 'Demo interface · mock data enabled' : 'Water usage · Billing · Device control'}</span>
     </footer>
   );
 };

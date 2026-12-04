@@ -13,8 +13,18 @@ test('validates a valid device creation payload', async () => {
     device_name: 'GW001 household meter',
     device_identifier: 'GW001',
     mqtt_client_id: 'gw001-mqtt',
+    user_id: '22222222-2222-4222-8222-222222222222',
   });
   expect(result.isEmpty()).toBe(true);
+});
+
+test('requires a household user for device registration', async () => {
+  const result = await runValidation(createDeviceValidation, {
+    device_name: 'GW001 household meter',
+    device_identifier: 'GW001',
+  });
+  expect(result.isEmpty()).toBe(false);
+  expect(result.array().map((error) => error.path)).toContain('user_id');
 });
 
 test('rejects invalid device identifier', async () => {

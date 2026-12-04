@@ -6,7 +6,7 @@ const findByEmailWithPassword = async (email) => {
   const result = await query(
     `SELECT ${PUBLIC_COLUMNS}, password_hash
      FROM users
-     WHERE email = $1
+     WHERE email = ?
      LIMIT 1`,
     [email.toLowerCase()],
   );
@@ -18,7 +18,7 @@ const findById = async (id) => {
   const result = await query(
     `SELECT ${PUBLIC_COLUMNS}
      FROM users
-     WHERE id = $1
+     WHERE id = ?
      LIMIT 1`,
     [id],
   );
@@ -37,7 +37,7 @@ const createUser = async ({
 }) => {
   const result = await query(
     `INSERT INTO users (name, email, password_hash, phone, address, role, account_status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      RETURNING ${PUBLIC_COLUMNS}`,
     [name, email.toLowerCase(), passwordHash, phone, address, role, accountStatus],
   );
@@ -51,17 +51,17 @@ const updateProfile = async (id, { name, phone, address }) => {
 
   if (name !== undefined) {
     values.push(name);
-    fields.push(`name = $${values.length}`);
+    fields.push(`name = ?${values.length}`);
   }
 
   if (phone !== undefined) {
     values.push(phone);
-    fields.push(`phone = $${values.length}`);
+    fields.push(`phone = ?${values.length}`);
   }
 
   if (address !== undefined) {
     values.push(address);
-    fields.push(`address = $${values.length}`);
+    fields.push(`address = ?${values.length}`);
   }
 
   if (fields.length === 0) {
@@ -71,8 +71,8 @@ const updateProfile = async (id, { name, phone, address }) => {
   values.push(id);
   const result = await query(
     `UPDATE users
-     SET ${fields.join(', ')}
-     WHERE id = $${values.length}
+     SET ${fields.join(', ')}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     WHERE id = ?${values.length}
      RETURNING ${PUBLIC_COLUMNS}`,
     values,
   );
@@ -83,8 +83,9 @@ const updateProfile = async (id, { name, phone, address }) => {
 const setAccountStatus = async (id, accountStatus) => {
   const result = await query(
     `UPDATE users
-     SET account_status = $2
-     WHERE id = $1
+     SET account_status = ?2,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     WHERE id = ?1
      RETURNING ${PUBLIC_COLUMNS}`,
     [id, accountStatus],
   );
@@ -98,21 +99,21 @@ const listUsers = async ({ search = '', role, accountStatus, limit = 50, offset 
 
   if (search) {
     values.push(`%${search}%`);
-    conditions.push(`(name ILIKE $${values.length} OR email ILIKE $${values.length})`);
+    conditions.push(`(name LIKE ?${values.length} OR email LIKE ?${values.length})`);
   }
 
   if (role) {
     values.push(role);
-    conditions.push(`role = $${values.length}`);
+    conditions.push(`role = ?${values.length}`);
   }
 
   if (accountStatus) {
     values.push(accountStatus);
-    conditions.push(`account_status = $${values.length}`);
+    conditions.push(`account_status = ?${values.length}`);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const countResult = await query(`SELECT COUNT(*)::int AS total FROM users ${whereClause}`, values);
+  const countResult = await query(`SELECT COUNT(*) AS total FROM users ${whereClause}`, values);
 
   values.push(limit, offset);
   const result = await query(
@@ -120,7 +121,7 @@ const listUsers = async ({ search = '', role, accountStatus, limit = 50, offset 
      FROM users
      ${whereClause}
      ORDER BY created_at DESC
-     LIMIT $${values.length - 1} OFFSET $${values.length}`,
+     LIMIT ?${values.length - 1} OFFSET ?${values.length}`,
     values,
   );
 

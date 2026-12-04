@@ -1,1 +1,218 @@
-test.todo('Implement MQTT ingestion and pump authorization tests.');
+jest.mock('../src/models/deviceModel', () => ({
+  getDeviceByIdentifier: jest.fn(),
+  updateDeviceStatus: jest.fn(),
+}));
+
+jest.mock('../src/services/waterService', () => ({
+  ingestReading: jest.fn(),
+}));
+
+jest.mock('../src/services/pumpControlService', () => ({
+  acknowledgeCommand: jest.fn(),
+}));
+
+const deviceModel = require('../src/models/deviceModel');
+const waterService = require('../src/services/waterService');
+const pumpControlService = require('../src/services/pumpControlService');
+const telemetryService = require('../src/services/telemetryService');
+
+const device = {
+  id: '11111111-1111-4111-8111-111111111111',
+  user_id: '22222222-2222-4222-8222-222222222222',
+  device_identifier: 'GW-ESP32-001',
+  connection_status: 'offline',
+  pump_state: 'unknown',
+};
+
+beforeEach(() => {
+  deviceModel.getDeviceByIdentifier.mockResolvedValue(device);
+  deviceModel.updateDeviceStatus.mockResolvedValue(device);
+  waterService.ingestReading.mockResolvedValue({
+    id: 'reading-1',
+    is_duplicate: false,
+    delta_litres: 10,
+  });
+  pumpControlService.acknowledgeCommand.mockResolvedValue({
+    id: 'command-db-id',
+    command_id: 'pump_command_1',
+    device_id: device.id,
+    authorized: true,
+  });
+});
+
+test('parses only three-level telemetry, status, and ack topics under the configured prefix', () => {
+  expect(telemetryService.topicParts('groundwater/GW-ESP32-001/telemetry')).toEqual({
+    deviceIdentifier: 'GW-ESP32-001',
+    channel: 'telemetry',
+  });
+  expect(telemetryService.topicParts('groundwater/GW-ESP32-001/status').channel).toBe('status');
+  expect(telemetryService.topicParts('groundwater/GW-ESP32-001/ack').channel).toBe('ack');
+  expect(telemetryService.topicParts('other/GW-ESP32-001/telemetry')).toBeNull();
+  expect(telemetryService.topicParts('groundwater/GW-ESP32-001/command')).toBeNull();
+  expect(telemetryService.topicParts('groundwater/GW-ESP32-001/telemetry/extra')).toBeNull();
+});
+
+test('validates telemetry and derives a deterministic event ID from the sequence number', () => {
+  const telemetry = telemetryService.validateTelemetryPayload(
+    {
+      deviceId: 'GW-ESP32-001',
+      sequenceNumber: 17,
+      deltaLitres: 12.5,
+      cumulativeLitres: 342.5,
+      timestamp: '2026-12-04T10:00:00.000Z',
+    },
+    'GW-ESP32-001',
+  );
+
+  expect(telemetry).toMatchObject({
+    deviceIdentifier: 'GW-ESP32-001',
+    eventId: 'GW-ESP32-001-17',
+    sequenceNumber: 17,
+    deltaLitres: 12.5,
+    cumulativeLitres: 342.5,
+    deviceTimestamp: '2026-12-04T10:00:00.000Z',
+  });
+});
+
+test('rejects telemetry with a mismatched device, negative volume, or missing event identity', () => {
+  expect(() =>
+    telemetryService.validateTelemetryPayload(
+      { deviceId: 'OTHER-DEVICE', sequenceNumber: 1, deltaLitres: 1 },
+      'GW-ESP32-001',
+    ),
+  ).toThrow(expect.objectContaining({ code: 'DEVICE_ID_MISMATCH' }));
+
+  expect(() =>
+    telemetryService.validateTelemetryPayload(
+      { deviceId: 'GW-ESP32-001', eventId: 'evt-1', deltaLitres: -1 },
+      'GW-ESP32-001',
+    ),
+  ).toThrow(expect.objectContaining({ code: 'INVALID_TELEMETRY' }));
+
+  expect(() =>
+    telemetryService.validateTelemetryPayload(
+      { deviceId: 'GW-ESP32-001', deltaLitres: 1 },
+      'GW-ESP32-001',
+    ),
+  ).toThrow(expect.objectContaining({ code: 'INVALID_TELEMETRY' }));
+});
+
+test('rejects telemetry from an unregistered device without storing a reading', async () => {
+  deviceModel.getDeviceByIdentifier.mockResolvedValue(null);
+
+  const result = await telemetryService.handleTelemetry('GW-UNKNOWN', {
+    deviceId: 'GW-UNKNOWN',
+    sequenceNumber: 1,
+    deltaLitres: 5,
+  });
+
+  expect(result).toEqual({ accepted: false, reason: 'UNREGISTERED_DEVICE' });
+  expect(waterService.ingestReading).not.toHaveBeenCalled();
+});
+
+test('resolves the household from the registered device and ignores payload user IDs', async () => {
+  const result = await telemetryService.handleTelemetry('GW-ESP32-001', {
+    deviceId: 'GW-ESP32-001',
+    userId: '99999999-9999-4999-8999-999999999999',
+    sequenceNumber: 18,
+    deltaLitres: 7,
+  });
+
+  expect(result).toMatchObject({ accepted: true, duplicate: false });
+  expect(waterService.ingestReading).toHaveBeenCalledWith(
+    expect.objectContaining({
+      deviceId: device.id,
+      userId: device.user_id,
+      eventId: 'GW-ESP32-001-18',
+      deltaLitres: 7,
+      trusted: true,
+    }),
+  );
+});
+
+test('reports duplicate telemetry as accepted but deduplicated', async () => {
+  waterService.ingestReading.mockResolvedValue({ id: 'reading-1', is_duplicate: true });
+
+  const result = await telemetryService.handleTelemetry('GW-ESP32-001', {
+    deviceId: 'GW-ESP32-001',
+    eventId: 'evt-existing',
+    deltaLitres: 3,
+  });
+
+  expect(result).toMatchObject({ accepted: true, duplicate: true });
+});
+
+test('updates device status and acknowledges a command carried by a status message', async () => {
+  const result = await telemetryService.handleStatus('GW-ESP32-001', {
+    status: 'offline',
+    pumpState: 'off',
+    firmwareVersion: '1.4.2',
+    error: 'relay failure',
+    commandId: 'pump_command_1',
+    acknowledgementStatus: 'acknowledged',
+  });
+
+  expect(result).toEqual({ accepted: true, deviceId: device.id });
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledWith(
+    device.id,
+    expect.objectContaining({
+      connectionStatus: 'offline',
+      pumpState: 'restricted',
+      firmwareVersion: '1.4.2',
+      lastError: 'relay failure',
+    }),
+  );
+  expect(pumpControlService.acknowledgeCommand).toHaveBeenCalledWith('pump_command_1', {
+    acknowledgementStatus: 'acknowledged',
+    deviceId: device.id,
+  });
+});
+
+test('rejects malformed device status payloads instead of marking a device online', async () => {
+  await expect(telemetryService.handleStatus('GW-ESP32-001', [])).rejects.toMatchObject({
+    code: 'INVALID_DEVICE_STATUS',
+  });
+  await expect(
+    telemetryService.handleStatus('GW-ESP32-001', { status: 'connected' }),
+  ).rejects.toMatchObject({ code: 'INVALID_DEVICE_STATUS' });
+  await expect(
+    telemetryService.handleStatus('GW-ESP32-001', { pumpState: 'maybe' }),
+  ).rejects.toMatchObject({ code: 'INVALID_DEVICE_STATUS' });
+
+  expect(deviceModel.updateDeviceStatus).not.toHaveBeenCalled();
+});
+
+test('accepts only registered-device acknowledgements with a command ID and status', async () => {
+  const result = await telemetryService.handleAck('GW-ESP32-001', {
+    commandId: 'pump_command_1',
+    status: 'acknowledged',
+  });
+
+  expect(result.accepted).toBe(true);
+  expect(pumpControlService.acknowledgeCommand).toHaveBeenCalledWith('pump_command_1', {
+    acknowledgementStatus: 'acknowledged',
+    deviceId: device.id,
+  });
+
+  await expect(telemetryService.handleAck('GW-ESP32-001', {})).rejects.toMatchObject({
+    code: 'INVALID_ACKNOWLEDGEMENT',
+  });
+
+  deviceModel.getDeviceByIdentifier.mockResolvedValue(null);
+  const unregistered = await telemetryService.handleAck('GW-UNKNOWN', {
+    commandId: 'pump_command_1',
+    status: 'acknowledged',
+  });
+  expect(unregistered).toEqual({ accepted: false, reason: 'UNREGISTERED_DEVICE' });
+});
+
+test('routes messages by topic and ignores unsupported channels', async () => {
+  const result = await telemetryService.handleMessage('groundwater/GW-ESP32-001/status', {
+    status: 'online',
+  });
+
+  expect(result.accepted).toBe(true);
+  await expect(
+    telemetryService.handleMessage('groundwater/GW-ESP32-001/command', { authorized: true }),
+  ).resolves.toBeNull();
+});

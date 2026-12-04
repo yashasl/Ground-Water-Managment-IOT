@@ -18,6 +18,7 @@ const ManageUsers = () => {
   const [usageFilter, setUsageFilter] = useState('all');
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -30,11 +31,20 @@ const ManageUsers = () => {
         }
 
         setUsers(
-          result.map((row, index) => ({
+          result.map((row) => ({
             ...row,
-            accountStatus: index === 3 ? 'inactive' : 'active',
+            accountStatus: row.accountStatus || row.account_status || 'active',
           })),
         );
+      })
+      .catch((requestError) => {
+        if (active) {
+          setLoadError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load households.',
+          );
+        }
       })
       .finally(() => {
         if (active) {
@@ -64,12 +74,21 @@ const ManageUsers = () => {
     });
   }, [accountFilter, query, usageFilter, users]);
 
-  const toggleAccount = (user) => {
+  const toggleAccount = async (user) => {
     const nextStatus = user.accountStatus === 'active' ? 'inactive' : 'active';
 
-    setUsers((current) => current.map((item) => (item.id === user.id ? { ...item, accountStatus: nextStatus } : item)));
-    setSelected((current) => (current?.id === user.id ? { ...current, accountStatus: nextStatus } : current));
-    setNotice(`${user.name} was marked ${nextStatus}. This is a local demo change.`);
+    try {
+      await adminService.updateAccountStatus(user.id, nextStatus);
+      setUsers((current) => current.map((item) => (item.id === user.id ? { ...item, accountStatus: nextStatus } : item)));
+      setSelected((current) => (current?.id === user.id ? { ...current, accountStatus: nextStatus } : current));
+      setNotice(`${user.name} was marked ${nextStatus} by the backend.`);
+    } catch (error) {
+      setNotice(
+        error.response?.data?.message ||
+          error.message ||
+          'The account status could not be updated.',
+      );
+    }
   };
 
   if (loading) {
@@ -92,6 +111,18 @@ const ManageUsers = () => {
         subtitle="Search, review, and activate or deactivate resident accounts. Allowance edits live on the allowances page."
       />
 
+      {loadError ? (
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Household data unavailable</strong>
+            <p>{loadError}</p>
+          </div>
+        </div>
+      ) : null}
+
       {notice ? (
         <div className="alert alert-info" role="status">
           <span className="alert-icon">
@@ -105,7 +136,7 @@ const ManageUsers = () => {
       ) : null}
 
       <section className="stats-grid">
-        <StatCard label="Total households" value={users.length} hint="In this demo register" icon={Users} tone="blue" />
+        <StatCard label="Total households" value={users.length} hint="Registered household accounts" icon={Users} tone="blue" />
         <StatCard label="Active accounts" value={activeCount} hint="Able to sign in" icon={UserCheck} tone="green" />
         <StatCard label="Inactive accounts" value={inactiveCount} hint="Access suspended" icon={UserX} tone="red" />
         <StatCard label="Over allowance" value={exceededCount} hint="Pump restricted" icon={AlertTriangle} tone="amber" />

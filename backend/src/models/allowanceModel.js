@@ -12,27 +12,28 @@ const upsertAllowance = async ({
 }) => {
   const result = await query(
     `INSERT INTO water_allowances (user_id, monthly_allowance_litres, penalty_rate_per_litre, warning_threshold_percent, effective_month, effective_year)
-     VALUES ($1, $2, $3, $4, $5, $6)
+     VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, effective_year, effective_month)
      DO UPDATE SET
-       monthly_allowance_litres = EXCLUDED.monthly_allowance_litres,
-       penalty_rate_per_litre = EXCLUDED.penalty_rate_per_litre,
-       warning_threshold_percent = EXCLUDED.warning_threshold_percent,
-       updated_at = NOW()
+       monthly_allowance_litres = excluded.monthly_allowance_litres,
+       penalty_rate_per_litre = excluded.penalty_rate_per_litre,
+       warning_threshold_percent = excluded.warning_threshold_percent,
+       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      RETURNING ${COLUMNS}`,
     [userId, monthlyAllowanceLitres, penaltyRatePerLitre, warningThresholdPercent, effectiveMonth, effectiveYear],
   );
   return result.rows[0];
 };
 
-const getAllowance = async (userId, { month, year } = {}) => {
+const getAllowance = async (userId, { month, year } = {}, { client } = {}) => {
   const now = new Date();
   const effectiveMonth = month || now.getMonth() + 1;
   const effectiveYear = year || now.getFullYear();
-  const result = await query(
+  const runner = client ? client.query.bind(client) : query;
+  const result = await runner(
     `SELECT ${COLUMNS}
      FROM water_allowances
-     WHERE user_id = $1 AND effective_month = $2 AND effective_year = $3
+     WHERE user_id = ? AND effective_month = ? AND effective_year = ?
      LIMIT 1`,
     [userId, effectiveMonth, effectiveYear],
   );
@@ -45,11 +46,11 @@ const listAllowances = async ({ userId, limit = 50, offset = 0 } = {}) => {
 
   if (userId) {
     values.push(userId);
-    conditions.push(`user_id = $${values.length}`);
+    conditions.push(`user_id = ?${values.length}`);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const countResult = await query(`SELECT COUNT(*)::int AS total FROM water_allowances ${whereClause}`, values);
+  const countResult = await query(`SELECT COUNT(*) AS total FROM water_allowances ${whereClause}`, values);
 
   values.push(limit, offset);
   const result = await query(
@@ -57,7 +58,7 @@ const listAllowances = async ({ userId, limit = 50, offset = 0 } = {}) => {
      FROM water_allowances
      ${whereClause}
      ORDER BY effective_year DESC, effective_month DESC
-     LIMIT $${values.length - 1} OFFSET $${values.length}`,
+     LIMIT ?${values.length - 1} OFFSET ?${values.length}`,
     values,
   );
 

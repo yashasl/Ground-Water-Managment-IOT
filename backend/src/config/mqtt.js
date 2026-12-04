@@ -1,13 +1,21 @@
 const { config } = require('./env');
 
+const prefix = config.mqtt.topicPrefix.replace(/\/+$/, '');
+
+const telemetryTopic = `${prefix}/+/telemetry`;
+const statusTopic = `${prefix}/+/status`;
+const ackTopic = `${prefix}/+/ack`;
+
+const commandTopic = (deviceIdentifier) => `${prefix}/${deviceIdentifier}/command`;
+const deviceTopic = (deviceIdentifier, suffix) => `${prefix}/${deviceIdentifier}/${suffix}`;
+
 module.exports = {
-  brokerUrl: process.env.MQTT_BROKER_URL,
-  username: process.env.MQTT_USERNAME,
-  password: process.env.MQTT_PASSWORD,
-  clientId: process.env.MQTT_CLIENT_ID || 'groundwater-backend',
-  topicPrefix: process.env.MQTT_TOPIC_PREFIX || 'groundwater',
-  useTls: process.env.MQTT_USE_TLS === 'true',
-  qos: Number(process.env.MQTT_QOS) || 1,
-  telemetryTopic: `${process.env.MQTT_TOPIC_PREFIX || 'groundwater'}/telemetry`,
-  commandTopic: `${process.env.MQTT_TOPIC_PREFIX || 'groundwater'}/commands`,
+  ...config.mqtt,
+  prefix,
+  telemetryTopic,
+  statusTopic,
+  ackTopic,
+  commandTopic,
+  deviceTopic,
+  subscriptions: [telemetryTopic, statusTopic, ackTopic],
 };

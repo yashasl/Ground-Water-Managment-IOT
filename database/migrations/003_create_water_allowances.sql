@@ -1,13 +1,13 @@
 CREATE TABLE water_allowances (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  monthly_allowance_litres NUMERIC(12, 2) NOT NULL,
-  penalty_rate_per_litre NUMERIC(10, 4) NOT NULL DEFAULT 0.05,
-  warning_threshold_percent NUMERIC(5, 2) NOT NULL DEFAULT 80.00,
-  effective_month SMALLINT NOT NULL,
-  effective_year SMALLINT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  id TEXT NOT NULL PRIMARY KEY DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', (abs(random()) % 4) + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  monthly_allowance_litres NUMERIC NOT NULL,
+  penalty_rate_per_litre NUMERIC NOT NULL DEFAULT 0.05,
+  warning_threshold_percent NUMERIC NOT NULL DEFAULT 80.00,
+  effective_month INTEGER NOT NULL,
+  effective_year INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   CONSTRAINT water_allowances_allowance_positive CHECK (monthly_allowance_litres > 0),
   CONSTRAINT water_allowances_penalty_rate_non_negative CHECK (penalty_rate_per_litre >= 0),
   CONSTRAINT water_allowances_warning_threshold_range CHECK (warning_threshold_percent BETWEEN 0 AND 100),
@@ -18,9 +18,3 @@ CREATE TABLE water_allowances (
 
 CREATE INDEX idx_water_allowances_user_period
   ON water_allowances (user_id, effective_year DESC, effective_month DESC);
-
-DROP TRIGGER IF EXISTS water_allowances_set_updated_at ON water_allowances;
-CREATE TRIGGER water_allowances_set_updated_at
-BEFORE UPDATE ON water_allowances
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();

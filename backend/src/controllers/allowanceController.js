@@ -1,6 +1,7 @@
 const allowanceService = require('../services/allowanceService');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
+const AppError = require('../utils/AppError');
 
 const listAllowances = asyncHandler(async (req, res) => {
   const result = await allowanceService.listAllowances({
@@ -20,7 +21,11 @@ const listAllowances = asyncHandler(async (req, res) => {
 });
 
 const getCurrentAllowance = asyncHandler(async (req, res) => {
-  const allowance = await allowanceService.getCurrentAllowance(req.user.id, {
+  if (!req.query.user_id) {
+    throw new AppError('The user_id query parameter is required.', 400, 'USER_ID_REQUIRED');
+  }
+
+  const allowance = await allowanceService.getCurrentAllowance(req.query.user_id, {
     month: req.query.month,
     year: req.query.year,
   });
@@ -28,7 +33,7 @@ const getCurrentAllowance = asyncHandler(async (req, res) => {
 });
 
 const setAllowance = asyncHandler(async (req, res) => {
-  const allowance = await allowanceService.setAllowance({
+  const result = await allowanceService.setAllowance({
     userId: req.params.userId,
     monthlyAllowanceLitres: req.body.monthly_allowance_litres,
     penaltyRatePerLitre: req.body.penalty_rate_per_litre,
@@ -36,7 +41,7 @@ const setAllowance = asyncHandler(async (req, res) => {
     effectiveMonth: req.body.effective_month,
     effectiveYear: req.body.effective_year,
   });
-  return sendSuccess(res, { message: 'Allowance updated.', data: { allowance } });
+  return sendSuccess(res, { message: 'Allowance updated.', data: result });
 });
 
 module.exports = {

@@ -1,203 +1,141 @@
 # Groundwater Management System
 
-IoT-based household groundwater monitoring and management platform.
+IoT-based household groundwater monitoring and management platform. ESP32 flow
+sensors publish telemetry through the configured MQTT broker. The
+Express/SQLite backend validates readings, calculates usage and penalties,
+and controls pump authorization. The React/Vite frontend provides resident and
+administrator workspaces, including Razorpay test-mode penalty payments.
 
-## Overview
+## Architecture
 
-The system monitors household water consumption through an ESP32 and water flow sensor, displays usage to residents and administrators, enforces a predefined water allowance, calculates penalties for excess usage, and processes penalty payments through Razorpay. Once a payment is verified on the backend, the system authorizes the ESP32 to restore the household water supply. Device communication is handled through HiveMQ Cloud MQTT.
+- `frontend/` — React 19 + Vite dashboard, REST client, Razorpay Checkout.
+- `backend/` — Express 5 API, JWT auth, SQLite access, MQTT worker, Razorpay
+  order/verification integration.
+- `database/` — complete schema (`schema.sql`), seed data, and ordered migrations.
+- `embedded-c/` — firmware placeholders; firmware integration is still to be
+  implemented by the hardware owner.
+- `docs/` — API, architecture, integration, environment, and hardware contracts.
 
-## Current Status
+The frontend talks only to the backend REST API. It does not connect directly to
+SQLite or MQTT.
 
-- Phase 1 repository structure and dependency setup: complete.
-- Database schema, migrations, seed data, and design documentation: complete and validated.
-- Phase 2 React/Vite frontend interface: complete with responsive resident and administrator workspaces.
-- Phase 3 backend foundation: complete with Express bootstrap, PostgreSQL access, JWT authentication, validation, error handling, rate limiting, and profile endpoints.
-- Database schema, migrations, seed data, and design documentation: complete and validated.
-- Phase 2 React/Vite frontend interface: complete with responsive resident and administrator workspaces.
-- Phase 3 backend foundation: complete with Express bootstrap, PostgreSQL access, JWT authentication, validation, error handling, rate limiting, and profile endpoints.
-- Phase 4 backend modules: implemented for water readings, allowances, penalties, payments, devices, pump commands, administrator reports, Razorpay order creation/signature verification, webhook handling, MQTT configuration, and billing jobs. Backend unit tests pass.
-- Frontend service layer: ready to consume the implemented backend endpoints; mock-data fallback remains for endpoints not yet connected or when the backend is unavailable.
-- Razorpay live credentials, MQTT broker connection, water telemetry ingestion, and firmware integration: pending later configuration.
+## Current integration status
 
-## Technology Stack
+- SQLite schema and migrations: implemented with Node's built-in `node:sqlite`
+  driver. Migrations `009` and `010` contain the MQTT/device fields and
+  payment-order idempotency additions; migration `011` removes the legacy
+  webhook event table. Existing PostgreSQL rows are not imported automatically;
+  see [database_design.md](docs/database_design.md) for conversion notes.
+- MQTT: backend implementation complete, including a plain unauthenticated
+  `mqtt://` connection using `MQTT_HOST`/`MQTT_PORT`, topic parsing, payload
+  validation, device/household resolution, deduplication, transactional
+  ingestion, command persistence, expiry, acknowledgements, and reconnect
+  resend. **Live broker connectivity and firmware are still required.**
+- Razorpay: test-mode order creation, Checkout verification, signature
+  validation, duplicate prevention, transactionally clearing only the paid
+  penalty, and pump re-evaluation are implemented. Payment confirmation is
+  synchronous, so no public webhook URL is required. Live mode is blocked by
+  `RAZORPAY_ALLOW_LIVE=false`.
+- Frontend: live API and error states are wired; demo data is opt-in with
+  `VITE_DEMO_MODE=true`.
+- Embedded C remains a placeholder-only directory; no firmware implementation
+  exists to update. The hardware contract now documents plain `mqtt://` and
+  `WiFiClient`/`PubSubClient` requirements.
 
-| Layer      | Technology                              |
-| ---------- | --------------------------------------- |
-| Frontend   | React.js, Vite, JavaScript, CSS         |
-| Backend    | Node.js, Express.js, REST APIs          |
-| Database   | PostgreSQL                              |
-| Payments   | Razorpay (Test Mode, pending)           |
-| IoT        | HiveMQ Cloud MQTT (pending)             |
-| Hardware   | ESP32, water flow sensor, relay, pump   |
+## Quick start
 
-## Implemented Features
+Prerequisites: Node.js `22.16+` or `23.11+` (for the built-in SQLite module and
+the `StatementSync.columns()` API used by the database layer), an optional
+MQTT broker reachable at `MQTT_HOST`/`MQTT_PORT`, and optional Razorpay test
+credentials. No database server or database URL is required.
 
-### Frontend
-
-- Blue and white responsive design system with sidebar, top bar, cards, charts, tables, modals, and mobile navigation.
-- Login and registration with validation, password visibility controls, and demo-account shortcuts.
-- Resident dashboard with usage summary, daily/weekly/monthly charts, pump status, penalty summary, and recent readings.
-- Water usage history with daily, weekly, and monthly views, date-range filters, and CSV export.
-- Payments page with penalty breakdown, simulated success/failure checkout, and local payment history.
-- Device status page with meter details, connectivity, pump authorization, and activity timeline.
-- Profile editing with demo-session persistence.
-- Administrator overview with network statistics, device health, at-risk households, and recent payments.
-- Administrator pages for households, devices, allowances, penalties, payments, and reports.
-- Mock data is isolated in `frontend/src/data/mockData.js`; UI components do not embed data.
-- Axios service modules live in `frontend/src/services/` and fall back to mock data when a backend endpoint is not implemented.
-
-### Backend Foundation
-
-- Express 5 application bootstrap with Helmet, CORS, JSON limits, and rate limiting.
-- PostgreSQL pool, query helper, transactions, connection check, and graceful shutdown.
-- JWT authentication with issuer validation and Bearer tokens.
-- bcrypt password hashing with configurable rounds.
-- Registration, login, current-user, and profile endpoints.
-- Request validation with express-validator and centralized error responses.
-- Authentication and administrator authorization middleware ready for later modules.
-
-### Database
-
-- Eight tables: users, devices, water allowances, water readings, penalties, payments, pump commands, and audit logs.
-- Foreign keys, unique event IDs, indexes, check constraints, and `updated_at` triggers.
-- Idempotent seed data with three demo accounts, two devices, allowances, readings, penalties, payments, pump commands, and audit logs.
-- Incremental migrations `001` through `008`.
-
-## Repository Layout
-
-```text
-groundwater-management-system/
-  frontend/      React + Vite resident and administrator interface
-  backend/       Express REST API foundation
-  database/      PostgreSQL schema, seeds, and migrations
-  embedded-c/    Firmware integration placeholder (separate team)
-  docs/          Architecture, database, API, MQTT, hardware, and payment documentation
+```powershell
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
 ```
 
-## Prerequisites
+Fill in `JWT_SECRET` in `backend/.env` (keep the local `DATABASE_PATH` value or
+choose another SQLite file). Follow [environment-setup.md](docs/environment-setup.md)
+for database initialization, optional integration credentials, and verification.
 
-- Node.js 22.12 or newer
-- npm
-- PostgreSQL 18 or another compatible PostgreSQL version
+Initialize the local database, then run the backend:
 
-## Setup
-
-### 1. Database
-
-Create the database and apply the schema and seed data:
-
-```bash
-createdb -U postgres groundwater_management
-psql -U postgres -d groundwater_management -f database/schema.sql
-psql -U postgres -d groundwater_management -f database/seed.sql
-```
-
-Alternatively apply the incremental migrations in order:
-
-```bash
-psql -U postgres -d groundwater_management -f database/migrations/001_create_users.sql
-psql -U postgres -d groundwater_management -f database/migrations/002_create_devices.sql
-psql -U postgres -d groundwater_management -f database/migrations/003_create_water_allowances.sql
-psql -U postgres -d groundwater_management -f database/migrations/004_create_water_readings.sql
-psql -U postgres -d groundwater_management -f database/migrations/005_create_penalties.sql
-psql -U postgres -d groundwater_management -f database/migrations/006_create_payments.sql
-psql -U postgres -d groundwater_management -f database/migrations/007_create_pump_commands.sql
-psql -U postgres -d groundwater_management -f database/migrations/008_create_audit_logs.sql
-```
-
-### 2. Backend
-
-```bash
+```powershell
 cd backend
-npm install
-cp .env.example .env
-```
-
-Set at least `DATABASE_URL` and `JWT_SECRET` in `backend/.env`. Then start the API:
-
-```bash
+npm ci
+npm run db:setup
 npm run dev
 ```
 
-The API listens on `http://localhost:5000` by default.
+Run the frontend in another terminal:
 
-### 3. Frontend
-
-```bash
+```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-The frontend runs on `http://localhost:5173` by default. Set `VITE_API_BASE_URL` if the API is hosted elsewhere.
+- API: `http://localhost:5000/api`
+- Health: `http://localhost:5000/health`
+- Frontend: `http://localhost:5173`
 
-## Demo Accounts
+## Testing
 
-| Role     | Email                     | Password  |
-| -------- | ------------------------- | --------- |
-| Admin    | admin@groundwater.local   | Admin@123 |
-| Resident | aarav@example.com         | User@123  |
-| Resident | meera@example.com         | User@123  |
+Normal tests use deterministic test configuration and require no real
+credentials or database:
 
-The login page also provides one-click demo workspace buttons.
-
-## API Foundation
-
-| Method | Endpoint             | Auth     | Purpose                         |
-| ------ | -------------------- | -------- | ------------------------------- |
-| GET    | `/health`            | Public   | Service health check            |
-| POST   | `/api/auth/register` | Public   | Create a resident account       |
-| POST   | `/api/auth/login`    | Public   | Sign in and receive a JWT       |
-| GET    | `/api/auth/me`       | Bearer   | Retrieve the current user       |
-| GET    | `/api/users/profile` | Bearer   | Retrieve the current profile    |
-| PUT    | `/api/users/profile` | Bearer   | Update name, phone, and address |
-
-Success responses use:
-
-```json
-{
-  "success": true,
-  "message": "Request successful.",
-  "data": {}
-}
+```powershell
+cd backend
+npm test -- --runInBand
 ```
 
-Errors use:
+Razorpay credential and MQTT connectivity checks are opt-in:
 
-```json
-{
-  "success": false,
-  "message": "Error message.",
-  "code": "ERROR_CODE"
-}
+```powershell
+$env:RUN_CREDENTIAL_INTEGRATION_TESTS = 'true'
+npm run test:integration
 ```
 
-See `docs/api_documentation.md` for details.
+Hardware checks are opt-in and require a registered device:
 
-## Demo Behavior
+```powershell
+$env:RUN_HARDWARE_INTEGRATION_TESTS = 'true'
+$env:HARDWARE_DEVICE_IDENTIFIER = 'GW-ESP32-001'
+npm run test:hardware
+```
 
-- When the backend is unavailable, the login page can open a demo resident or administrator session.
-- Resident and administrator pages use mock data when later-phase API endpoints are not implemented.
-- Payment checkout is simulated locally and never contacts Razorpay.
-- No real pump command, MQTT message, or water reading is produced by the frontend.
-- The backend remains authoritative for authentication and all future allowance, payment, and pump decisions.
+Build the frontend:
 
-## Architecture Rules
+```powershell
+cd frontend
+npm run build
+```
 
-- The frontend communicates with the backend only through REST APIs.
-- The frontend never connects directly to PostgreSQL.
-- The backend owns all database operations.
-- The backend communicates with the ESP32 through HiveMQ Cloud MQTT.
-- Razorpay payment verification happens only on the backend.
-- Pump authorization is granted only after backend-verified payment.
-- Embedded C firmware is developed and integrated separately.
-- Secrets never belong in the frontend or the repository.
+## Documentation
 
-## Next Phases
+- [Environment setup](docs/environment-setup.md)
+- [API reference](docs/api_documentation.md)
+- [MQTT integration](docs/mqtt-integration.md)
+- [Razorpay integration](docs/razorpay-integration.md)
+- [Hardware/firmware contract](docs/hardware-integration.md)
+- [System architecture](docs/system_architecture.md)
+- [Database design](docs/database_design.md)
 
-1. Implement allowance, water usage, penalty, payment, device, and administrator API modules.
-2. Add Razorpay test-mode order creation, signature verification, and webhook handling.
-3. Integrate MQTT ingestion, duplicate event handling, and pump command authorization.
-4. Connect the frontend service layer to the completed backend endpoints.
-5. Add automated backend and frontend tests, CI checks, and deployment configuration.
-6. Integrate the separately developed ESP32 firmware.
+## Security and policy notes
+
+- Real `.env` files are ignored by Git; `.env.example` files are committed.
+- Database and JWT secrets must never be placed in the frontend or a `VITE_*`
+  variable.
+- MQTT uses plain `mqtt://` without credentials or TLS. `broker.hivemq.com` is a
+  public test broker; use an isolated/private broker outside development. The
+  broker host and port stay in backend configuration.
+- Razorpay is test mode only until live keys and
+  `RAZORPAY_ALLOW_LIVE=true` are explicitly approved.
+- Any unpaid penalty restricts pump authorization. Paying one penalty clears
+  only that penalty; the backend re-checks all remaining restrictions.
+- An administrator cannot authorise a pump while an unpaid penalty exists.
+- Pump commands are published with `retain: false`; expired commands are
+  treated as restricted.
+- Manual penalty settlement is separate from Razorpay payments.
+- The final refund and manual-settlement collision policies require approval
+  before production.

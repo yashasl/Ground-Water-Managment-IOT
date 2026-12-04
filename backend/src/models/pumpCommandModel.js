@@ -1,19 +1,47 @@
 const { query } = require('../config/db');
 
-const COLUMNS = 'id, device_id, command_id, authorized, reason, issued_at, expires_at, acknowledged_at, acknowledgement_status';
+const COLUMNS =
+  'id, device_id, command_id, authorized, reason, issued_at, expires_at, acknowledged_at, acknowledgement_status';
 
-const createCommand = async ({ deviceId, commandId, authorized, reason, expiresAt }) => {
-  const result = await query(
+const createCommand = async (
+  { deviceId, commandId, authorized, reason, expiresAt },
+  { client } = {},
+) => {
+  const runner = client ? client.query.bind(client) : query;
+  const result = await runner(
     `INSERT INTO pump_commands (device_id, command_id, authorized, reason, expires_at)
-     VALUES ($1, $2, $3, $4, $5)
+     VALUES (?, ?, ?, ?, ?)
      RETURNING ${COLUMNS}`,
     [deviceId, commandId, authorized, reason, expiresAt],
   );
   return result.rows[0];
 };
 
-const getCommandById = async (id) => {
-  const result = await query(`SELECT ${COLUMNS} FROM pump_commands WHERE id = $1 LIMIT 1`, [id]);
+const getCommandById = async (id, { client } = {}) => {
+  const runner = client ? client.query.bind(client) : query;
+  const result = await runner(`SELECT ${COLUMNS} FROM pump_commands WHERE id = ? LIMIT 1`, [id]);
+  return result.rows[0] || null;
+};
+
+const getCommandByCommandId = async (commandId, { client } = {}) => {
+  const runner = client ? client.query.bind(client) : query;
+  const result = await runner(
+    `SELECT ${COLUMNS} FROM pump_commands WHERE command_id = ? LIMIT 1`,
+    [commandId],
+  );
+  return result.rows[0] || null;
+};
+
+const getLatestCommandByDevice = async (deviceId, { client } = {}) => {
+  const runner = client ? client.query.bind(client) : query;
+  const result = await runner(
+    `SELECT ${COLUMNS}
+     FROM pump_commands
+     WHERE device_id = ?
+     ORDER BY issued_at DESC
+     LIMIT 1`,
+    [deviceId],
+  );
   return result.rows[0] || null;
 };
 
@@ -21,23 +49,76 @@ const listCommandsByDevice = async (deviceId, { limit = 50, offset = 0 } = {}) =
   const result = await query(
     `SELECT ${COLUMNS}
      FROM pump_commands
-     WHERE device_id = $1
+     WHERE device_id = ?
      ORDER BY issued_at DESC
-     LIMIT $2 OFFSET $3`,
+     LIMIT ?2 OFFSET ?3`,
     [deviceId, limit, offset],
   );
   return result.rows;
 };
 
-const acknowledgeCommand = async (commandId, { acknowledgementStatus }) => {
+const listPendingCommands = async ({ limit = 100 } = {}) => {
+  const result = await query(
+    `SELECT ${COLUMNS}
+     FROM pump_commands
+     WHERE acknowledgement_status = 'pending'
+       AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     ORDER BY issued_at ASC
+     LIMIT ?`,
+    [limit],
+  );
+  return result.rows;
+};
+
+const acknowledgeCommand = async (commandId, { acknowledgementStatus, deviceId } = {}, { client } = {}) => {
+  const runner = client ? client.query.bind(client) : query;
+  const values = [commandId, acknowledgementStatus];
+  const deviceCondition = deviceId ? ` AND device_id = ?3` : '';
+
+  if (deviceId) {
+    values.push(deviceId);
+  }
+
+  const result = await runner(
+    `UPDATE pump_commands
+     SET acknowledgement_status = ?2,
+         acknowledged_at = CASE
+           WHEN ?2 IN ('acknowledged', 'failed', 'expired')
+           THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           ELSE NULL
+         END
+     WHERE command_id = ?1${deviceCondition}
+     RETURNING ${COLUMNS}`,
+    values,
+  );
+  return result.rows[0] || null;
+};
+
+const markExpiredCommands = async () => {
   const result = await query(
     `UPDATE pump_commands
-     SET acknowledgement_status = $2,
-         acknowledged_at = CASE WHEN $2 IN ('acknowledged', 'failed', 'expired') THEN NOW() ELSE NULL END,
-         updated_at = NOW()
-     WHERE id = $1
+     SET acknowledgement_status = 'expired',
+         acknowledged_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     WHERE acknowledgement_status = 'pending'
+       AND expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     RETURNING id, device_id, command_id, authorized, reason, expires_at`,
+  );
+  return result.rows;
+};
+
+const acknowledgeCommandById = async (id, { acknowledgementStatus } = {}, { client } = {}) => {
+  const runner = client ? client.query.bind(client) : query;
+  const result = await runner(
+    `UPDATE pump_commands
+     SET acknowledgement_status = ?2,
+         acknowledged_at = CASE
+           WHEN ?2 IN ('acknowledged', 'failed', 'expired')
+           THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           ELSE NULL
+         END
+     WHERE id = ?1
      RETURNING ${COLUMNS}`,
-    [commandId, acknowledgementStatus],
+    [id, acknowledgementStatus],
   );
   return result.rows[0] || null;
 };
@@ -45,6 +126,11 @@ const acknowledgeCommand = async (commandId, { acknowledgementStatus }) => {
 module.exports = {
   createCommand,
   getCommandById,
+  getCommandByCommandId,
+  getLatestCommandByDevice,
   listCommandsByDevice,
+  listPendingCommands,
   acknowledgeCommand,
+  acknowledgeCommandById,
+  markExpiredCommands,
 };

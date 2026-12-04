@@ -3,7 +3,11 @@ import StatusBadge from '../common/StatusBadge';
 
 const PumpStatus = ({ device }) => {
   const isOnline = device?.status === 'online';
-  const isRestricted = device?.pumpStatus === 'restricted';
+  const pumpStatus = device?.pumpStatus || 'unknown';
+  const isRestricted = pumpStatus === 'restricted';
+  const isAllowed = pumpStatus === 'allowed';
+  const isUnlinked = pumpStatus === 'unlinked';
+  const stateClass = isRestricted ? 'pump-restricted' : isAllowed ? 'pump-allowed' : 'pump-unknown';
   const StatusIcon = isOnline ? Wifi : WifiOff;
 
   return (
@@ -16,13 +20,13 @@ const PumpStatus = ({ device }) => {
         <StatusBadge status={device?.status} />
       </div>
 
-      <div className={`pump-state ${isRestricted ? 'pump-restricted' : 'pump-allowed'}`}>
+      <div className={`pump-state ${stateClass}`}>
         <span className="pump-icon" aria-hidden="true">
           <Power size={24} />
         </span>
         <div>
           <span>Pump access</span>
-          <strong>{isRestricted ? 'Restricted' : 'Allowed'}</strong>
+          <strong>{isRestricted ? 'Restricted' : isAllowed ? 'Allowed' : isUnlinked ? 'Unlinked' : 'Unknown'}</strong>
         </div>
       </div>
 
@@ -47,8 +51,12 @@ const PumpStatus = ({ device }) => {
 
       <p className="pump-note">
         {isRestricted
-          ? 'The backend will reject pump activation while the household is over its allowance.'
-          : 'Pump commands are authorised for this household.'}
+          ? 'The backend will reject pump activation while the household has an unpaid penalty.'
+          : isAllowed
+            ? 'Pump commands are authorised for this household.'
+            : isUnlinked
+              ? 'No meter is linked to this household. An administrator must register a device before pump access can be evaluated.'
+              : 'No authoritative pump state is available yet. The backend will update this after the next device status or command acknowledgement.'}
       </p>
     </article>
   );

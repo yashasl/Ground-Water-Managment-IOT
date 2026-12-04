@@ -1,43 +1,67 @@
-const Razorpay = require('razorpay');
 const crypto = require('crypto');
-const { config } = require('../config/env');
+const razorpayConfig = require('../config/razorpay');
 const AppError = require('../utils/AppError');
 
-const client =
-  config.razorpayKeyId && config.razorpayKeySecret
-    ? new Razorpay({
-        key_id: config.razorpayKeyId,
-        key_secret: config.razorpayKeySecret,
-      })
-    : null;
+const amountToPaise = (amount) => Math.round(Number(amount || 0) * 100);
 
-const createOrder = async ({ amount, currency = 'INR', receipt, notes = {} }) => {
-  if (!client) {
+const assertConfigured = () => {
+  if (!razorpayConfig.client) {
     throw new AppError('Razorpay is not configured on the backend.', 503, 'RAZORPAY_NOT_CONFIGURED');
   }
+};
 
-  return client.orders.create({
-    amount: Math.round(Number(amount) * 100),
+const createOrder = async ({ amount, currency = razorpayConfig.currency, receipt, notes = {} }) => {
+  assertConfigured();
+
+  return razorpayConfig.client.orders.create({
+    amount: amountToPaise(amount),
     currency,
     receipt,
     notes,
   });
 };
 
-const verifySignature = ({ orderId, paymentId, signature, secret = config.razorpayKeySecret }) => {
+const fetchPayment = async (paymentId) => {
+  assertConfigured();
+  return razorpayConfig.client.payments.fetch(paymentId);
+};
+
+const safeEqual = (expected, received) => {
+  if (typeof expected !== 'string' || typeof received !== 'string') {
+    return false;
+  }
+
+  const expectedBuffer = Buffer.from(expected, 'utf8');
+  const receivedBuffer = Buffer.from(received, 'utf8');
+
+  if (expectedBuffer.length !== receivedBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
+};
+
+const verifySignature = ({ orderId, paymentId, signature, secret = razorpayConfig.keySecret }) => {
   if (!secret) {
-    throw new AppError('Razorpay webhook secret is not configured.', 503, 'RAZORPAY_NOT_CONFIGURED');
+    throw new AppError('Razorpay key secret is not configured.', 503, 'RAZORPAY_NOT_CONFIGURED');
   }
 
   const expected = crypto
     .createHmac('sha256', secret)
     .update(`${orderId}|${paymentId}`)
     .digest('hex');
-  return expected === signature;
+
+  return safeEqual(expected, signature);
 };
 
 module.exports = {
+  amountToPaise,
   createOrder,
+  fetchPayment,
   verifySignature,
-  client,
+  client: razorpayConfig.client,
+  isConfigured: razorpayConfig.isConfigured,
+  keyId: razorpayConfig.keyId,
+  currency: razorpayConfig.currency,
+  testMode: razorpayConfig.testMode,
 };

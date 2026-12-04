@@ -23,3 +23,8 @@ coverage/
 # Runtime files
 tmp/
 temp/
+
+# Local SQLite database files
+data/*.sqlite
+data/*.sqlite-*
+data/*.db

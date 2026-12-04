@@ -12,7 +12,10 @@ const listPenalties = asyncHandler(async (req, res) => {
 });
 
 const getPenalty = asyncHandler(async (req, res) => {
-  const penalty = await penaltyService.getPenalty(req.params.id);
+  const penalty = await penaltyService.getPenalty(req.params.id, {
+    userId: req.user.id,
+    isAdmin: req.user.role === 'admin',
+  });
   return sendSuccess(res, { message: 'Penalty.', data: { penalty } });
 });
 
