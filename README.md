@@ -201,3 +201,65 @@ See `docs/api_documentation.md` for details.
 4. Connect the frontend service layer to the completed backend endpoints.
 5. Add automated backend and frontend tests, CI checks, and deployment configuration.
 6. Integrate the separately developed ESP32 firmware.
+
+## Development Notes
+
+- Run the backend and frontend in separate terminals during local development.
+- Keep `backend/.env` and other secret files out of version control.
+- Apply database migrations in order before starting the backend.
+- Use the demo accounts above to explore the resident and administrator workspaces.
+- Restart the backend after changing environment variables so the new values are loaded.
+- Clear browser local storage if a stale demo session prevents you from switching accounts.
+- Check the browser console and the backend terminal together when debugging API requests.
+- Prefer small, focused commits so each change is easy to review and revert.
+
+## Environment Variables
+
+The backend reads its configuration from `backend/.env`. The most important values are:
+
+| Variable            | Purpose                                              |
+| ------------------- | ---------------------------------------------------- |
+| `DATABASE_URL`      | PostgreSQL connection string                         |
+| `JWT_SECRET`        | Secret used to sign and verify access tokens         |
+| `PORT`              | Port the Express API listens on (default `5000`)     |
+| `RAZORPAY_KEY_ID`   | Razorpay key identifier (test mode)                  |
+| `RAZORPAY_KEY_SECRET` | Razorpay key secret (test mode)                    |
+| `MQTT_BROKER_URL`   | HiveMQ Cloud broker URL                              |
+| `MQTT_USERNAME`     | MQTT broker username                                 |
+| `MQTT_PASSWORD`     | MQTT broker password                                 |
+
+The frontend reads `VITE_API_BASE_URL` from `frontend/.env` to locate the API.
+
+## Troubleshooting
+
+- **Database connection refused:** confirm PostgreSQL is running and `DATABASE_URL` matches your local instance.
+- **Migrations fail:** apply them in numeric order and check that the target database is empty or already up to date.
+- **Login returns 401:** verify the seeded demo accounts exist and that `JWT_SECRET` is set.
+- **Frontend shows mock data:** the backend may be offline, or `VITE_API_BASE_URL` may point to the wrong host.
+- **CORS errors:** ensure the frontend origin is allowed by the backend configuration.
+- **Port already in use:** stop the conflicting process or change `PORT` / the Vite port.
+
+## Testing
+
+- Backend unit tests live under `backend/tests/` and can be run from the `backend` directory.
+- Frontend checks can be run from the `frontend` directory with the scripts defined in `package.json`.
+- Run the relevant checks before opening a pull request.
+
+## Project Goals
+
+- Give residents clear, real-time visibility into their household water usage.
+- Enforce allowances fairly and transparently.
+- Automate penalty calculation and payment verification.
+- Restore supply only after a payment has been verified by the backend.
+- Provide administrators with the reports needed to manage the network.
+
+## Contributing
+
+1. Create a feature branch from `main`.
+2. Make focused changes with clear commit messages.
+3. Verify the backend and frontend still start cleanly.
+4. Open a pull request describing the change and any setup steps.
+
+## License
+
+This project is developed for academic purposes. Add a license file before distributing or reusing the code outside the project.
