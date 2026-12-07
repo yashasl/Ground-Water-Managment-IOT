@@ -31,10 +31,18 @@ SQLite or MQTT.
   validation, device/household resolution, deduplication, transactional
   ingestion, command persistence, expiry, acknowledgements, and reconnect
   resend. **Live broker connectivity and firmware are still required.**
+- Prepaid water entitlement (CLAUDE.md): 2 free litres per household per day
+  (`FREE_ALLOWANCE_LITRES`, `ALLOWANCE_PERIOD=daily`). When free and purchased
+  water are used up the backend revokes the pump; buying a fixed water pack
+  (`WATER_PACKS`) credits litres after server-side verification and
+  re-authorizes it. **Pack prices are not decided yet**, so purchases stay
+  disabled until `WATER_PACKS` is set. The monthly penalty system still applies
+  independently. See [razorpay-integration.md](docs/razorpay-integration.md#10-additional-water-purchases-prepaid-entitlement).
 - Razorpay: test-mode order creation, Checkout verification, signature
   validation, duplicate prevention, transactionally clearing only the paid
-  penalty, and pump re-evaluation are implemented. Payment confirmation is
-  synchronous, so no public webhook URL is required. Live mode is blocked by
+  penalty, and pump re-evaluation are implemented. An optional signed webhook
+  (`POST /api/payments/webhook`, `RAZORPAY_WEBHOOK_SECRET`) confirms penalty
+  payments and water purchases exactly once. Live mode is blocked by
   `RAZORPAY_ALLOW_LIVE=false`.
 - Frontend: live API and error states are wired; demo data is opt-in with
   `VITE_DEMO_MODE=true`.
@@ -103,6 +111,18 @@ $env:RUN_HARDWARE_INTEGRATION_TESTS = 'true'
 $env:HARDWARE_DEVICE_IDENTIFIER = 'GW-ESP32-001'
 npm run test:hardware
 ```
+
+Live connectivity check: real broker, real Razorpay test API, and the real
+backend on an isolated temporary database copy with a random MQTT topic
+prefix. An MQTT client simulates the ESP32:
+
+```powershell
+cd backend
+npm run check:live
+```
+
+Existing databases created before migration tracking: run `npm run db:migrate`.
+It records migrations 001–011 as already applied and adds `012`.
 
 Build the frontend:
 

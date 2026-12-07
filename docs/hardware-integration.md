@@ -354,3 +354,20 @@ firmware owner must implement and confirm:
 The exact broker endpoint, topic prefix, payload field names, heartbeat interval,
 command-expiry policy, and fail-safe behavior must be confirmed with the backend
 owner before flashing production devices.
+
+
+## Prepaid water entitlement (backend behaviour the firmware relies on)
+
+- Publish `groundwater/{deviceId}/status` with `"status": "online"` after every
+  boot/reconnect. The backend answers with a time-limited command on
+  `groundwater/{deviceId}/command` (never retained).
+- When the household's 2 L free daily allowance and any purchased water are
+  used up, the backend publishes `authorized: false` with reason
+  `FREE_ALLOWANCE_EXHAUSTED` or `PAID_ENTITLEMENT_EXHAUSTED`. The relay must
+  switch to the safe OFF state and the red LED should show.
+- Access is restored by a new `authorized: true` command (reasons
+  `WITHIN_FREE_ALLOWANCE` after the daily reset, or `WATER_PURCHASE_CONFIRMED`
+  after a verified payment). Acknowledge it with `lastCommandId` +
+  `acknowledged: true` on the status topic, or on the ack topic.
+- The backend is not the safety layer: pump OFF on command expiry, MQTT loss,
+  sensor fault or invalid command must be enforced in firmware.

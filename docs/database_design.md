@@ -280,3 +280,15 @@ table in dependency order and convert:
 
 Load the converted rows into the SQLite schema, then verify row counts, unique
 keys, and foreign-key relationships before retiring the old database.
+
+
+## Migration 012: prepaid water
+
+- `water_purchases`: one row per Razorpay order for an additional-water pack.
+  Integer `amount_paise`; unique `razorpay_order_id` / `razorpay_payment_id`;
+  `status` created → paid | failed; `credit_source` checkout | webhook.
+- `razorpay_webhook_events`: unique `event_id` for webhook idempotency.
+- The entitlement is computed from `water_readings` + paid `water_purchases`;
+  no balance column is stored, so it cannot drift from the readings.
+- `npm run db:migrate` on a database created by `db:init` before migration
+  tracking existed records 001–011 as applied, then runs 012.

@@ -318,3 +318,19 @@ Returns the standard `404` error envelope.
 - Pump authorization is checked against stored penalties at action time.
 - Checkout payments are verified from the Razorpay signature and a fresh
   gateway payment lookup; no webhook endpoint is exposed.
+
+
+## Water entitlement and additional-water purchases
+
+All require `Authorization: Bearer <token>` except the webhook.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/water/entitlement` | `{ entitlement: { freeAllowanceLitres, consumedLitres, remainingFreeLitres, purchasedLitres, paidUsedLitres, remainingPaidLitres, overdrawnLitres, totalAvailableLitres, exhausted, reason, period, resetsAt } }` |
+| GET | `/api/water-purchases/options` | Configured packs, Razorpay state, current entitlement |
+| POST | `/api/water-purchases/orders` | Body `{ "pack_id": "pack_5l" }`. Amount/litres come from `WATER_PACKS`; 503 `WATER_PURCHASE_NOT_CONFIGURED` when blank |
+| POST | `/api/water-purchases/verify` | Body `{ order_id, payment_id, signature }`. Verifies signature, fetches the captured payment, credits once |
+| GET | `/api/water-purchases` | Purchase history |
+| POST | `/api/payments/webhook` | Razorpay webhook. Raw body, `X-Razorpay-Signature` HMAC with `RAZORPAY_WEBHOOK_SECRET`; 503 when the secret is blank |
+
+`GET /api/dashboard/user` now also returns `entitlement`.

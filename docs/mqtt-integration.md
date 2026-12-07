@@ -284,6 +284,40 @@ The hardware suite is intentionally skipped in normal CI. It verifies broker
 connectivity and can observe a command; the full physical pump acknowledgement
 must be verified with the real device or simulator.
 
+## 9a. CLAUDE.md contract compatibility
+
+The backend accepts the field names proposed in CLAUDE.md section 5 as well as
+the existing ones. Nothing was renamed: confirm the final names with the
+firmware owner.
+
+- Telemetry: `sequence` (alias of `sequenceNumber`), `totalLitres` (cumulative),
+  `uptimeMs` (ignored). `deltaLitres` is preferred. If only `totalLitres` is
+  sent, the backend adds the difference from the previous total; a lower total
+  is treated as a counter reset, and the first total is a baseline that adds 0.
+- A single reading above `MAX_READING_DELTA_LITRES` (default 1000) is rejected
+  as implausible.
+- Status: `lastCommandId` + `acknowledged: true|false` is recorded as an
+  acknowledgement (`acknowledged`/`failed`). A status with `status: "online"`
+  makes the backend evaluate pump access. This is how a new device that boots
+  with the pump OFF receives its first authorization.
+- Pump commands carry `reason` values `WITHIN_FREE_ALLOWANCE`,
+  `PAID_ENTITLEMENT_AVAILABLE`, `WATER_PURCHASE_CONFIRMED`,
+  `FREE_ALLOWANCE_EXHAUSTED`, `PAID_ENTITLEMENT_EXHAUSTED`, plus the existing
+  penalty/admin reasons.
+
+**Open contract items for the firmware owner (not decided by the backend):**
+
+- Cumulative-only telemetry delivered out of order (e.g. total 100.5 then 100)
+  is indistinguishable from a counter reset without a reliable sequence/boot
+  counter, and would be booked as a large reading. Prefer `deltaLitres`, or
+  agree a boot counter field before relying on `totalLitres` alone.
+- `acknowledged: false` is recorded as a **failed** command (pump shown as
+  restricted). Confirm this matches the firmware meaning.
+- Pumps are re-authorized at the daily allowance reset by a backend sweep
+  every 60 seconds, so this does not depend on device heartbeats. A device
+  that boots must still publish `status: "online"` to receive its first
+  command.
+
 ## 10. Pending integration items
 
 The following must still be confirmed with the firmware owner:

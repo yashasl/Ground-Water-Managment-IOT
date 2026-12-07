@@ -8,9 +8,18 @@ payment from Razorpay, and commits the payment/penalty changes in SQLite.
 The frontend never sends a trusted amount or payment status. Both are ignored or
 recomputed by the backend.
 
-This project does **not** use Razorpay webhooks. Payment confirmation is
-synchronous through `POST /api/payments/verify`, so the backend can run on
-`localhost` without a public URL or tunnel.
+Payment confirmation has two independent, idempotent paths:
+
+1. **Synchronous Checkout verify** (`POST /api/payments/verify` for penalties,
+   `POST /api/water-purchases/verify` for additional water). Works on
+   `localhost` with no public URL.
+2. **Signed webhook** (`POST /api/payments/webhook`), added for CLAUDE.md
+   section 7. It is optional: it needs `RAZORPAY_WEBHOOK_SECRET` and a public
+   HTTPS URL (or tunnel). With a blank secret the endpoint rejects every event.
+   It confirms a payment when the browser never reaches the verify call.
+
+Both paths go through the same transactional credit function, so a payment is
+applied exactly once whichever arrives first (see section 10).
 
 ## 1. Configuration
 
@@ -65,9 +74,9 @@ pump status, and `alreadyProcessed` flag. If verification fails after Checkout
 has captured money, do not ask the user to pay again blindly. Check the Razorpay
 dashboard and the local `payments` records first.
 
-### No-webhook limitations
+### Limitations without a webhook
 
-Because there is no asynchronous gateway callback:
+If `RAZORPAY_WEBHOOK_SECRET` is blank (the local default):
 
 - If the browser closes before `/api/payments/verify`, the payment may remain
   `pending` in SQLite even though Razorpay captured it.
@@ -262,7 +271,10 @@ order is open.
 5. Confirm that Checkout is configured to capture payments automatically. The
    backend only accepts a gateway status of `captured`; it does not perform
    manual capture.
-6. Do **not** create a webhook for this local-only setup.
+6. Optional webhook (needs a public HTTPS URL or tunnel): create one pointing
+   at `https://<public-host>/api/payments/webhook` with the events
+   `payment.captured`, `order.paid` and `payment.failed`, and put its secret in
+   `RAZORPAY_WEBHOOK_SECRET` in `backend/.env` only.
 
 ## 8. Tests
 
@@ -296,3 +308,44 @@ complete:
 - Razorpay dashboard capture settings and key rotation reviewed.
 - Frontend/backend key IDs match and secrets remain server-side.
 - Production monitoring and an incident/refund procedure are in place.
+
+## 10. Additional-water purchases (prepaid entitlement)
+
+Added to implement CLAUDE.md sections 1, 6 and 7. The penalty flow above is
+unchanged and still applies independently.
+
+### Rules
+
+- Each household gets `FREE_ALLOWANCE_LITRES` (default **2**) free litres per
+  `ALLOWANCE_PERIOD` (confirmed: **daily**, day boundary in
+  `ALLOWANCE_TIMEZONE`, default Asia/Kolkata).
+- When free litres and purchased litres are both used up, the backend revokes
+  pump access (`FREE_ALLOWANCE_EXHAUSTED` / `PAID_ENTITLEMENT_EXHAUSTED`).
+- Purchases are **fixed packs** from `WATER_PACKS`. **Prices are not decided**:
+  while `WATER_PACKS` is blank, purchases are disabled. Example shape:
+  `[{"id":"pack_5l","label":"5 litres","litres":5,"pricePaise":<price>}]`.
+- Purchased litres are a balance that does not expire. Usage above the free
+  allowance in any period is deducted from it. Consumption is never reset by
+  a payment.
+- A verified purchase re-authorizes only devices that were revoked because water
+  ran out (or never commanded). It never lifts an unpaid-penalty restriction or
+  an administrator's revoke.
+
+### Endpoints (authenticated)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/water/entitlement` | Free/purchased/consumed/remaining litres |
+| GET | `/api/water-purchases/options` | Configured packs + entitlement |
+| POST | `/api/water-purchases/orders` | `{ "pack_id": "..." }` → Razorpay order. Price/litres always from config |
+| POST | `/api/water-purchases/verify` | Checkout signature + gateway fetch → credit once |
+| GET | `/api/water-purchases` | Purchase history |
+| POST | `/api/payments/webhook` | Unauthenticated; HMAC of raw body with `RAZORPAY_WEBHOOK_SECRET` |
+
+### Idempotency
+
+- `water_purchases.razorpay_order_id` and `razorpay_payment_id` are unique;
+  crediting is a conditional `status <> 'paid'` update inside a transaction.
+- `razorpay_webhook_events.event_id` (from `X-Razorpay-Event-Id`) is unique; a
+  replay returns `duplicate: true` without reprocessing.
+- Amount and currency are compared in integer paise against the stored order.
