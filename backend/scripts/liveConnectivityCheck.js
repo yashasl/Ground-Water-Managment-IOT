@@ -9,7 +9,7 @@
 // - MQTT: random topic prefix and client IDs (no real household identifiers
 //   are sent to the public broker).
 // - HTTP: random free port.
-// - If WATER_PACKS or RAZORPAY_WEBHOOK_SECRET are blank, temporary test-only
+// - If RAZORPAY_WEBHOOK_SECRET is blank, a temporary test-only
 //   values are used inside this process only. They are not written anywhere.
 //
 // Not covered (needs people/hardware): a real ESP32/relay/pump, a real
@@ -31,7 +31,6 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gw-live-'));
 const tempDb = path.join(tempDir, 'live.sqlite');
 const sourceDb = path.resolve(backendRoot, process.env.DATABASE_PATH || './data/groundwater.sqlite');
 
-const usedTemporaryPacks = !String(process.env.WATER_PACKS || '').trim();
 const usedTemporaryWebhookSecret = !String(process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
 
 process.env.NODE_ENV = 'development';
@@ -41,9 +40,6 @@ process.env.MQTT_TOPIC_PREFIX = `gwcheck-${runId}`;
 process.env.MQTT_CLIENT_ID = `gw-live-backend-${runId}`;
 process.env.FREE_ALLOWANCE_LITRES = '2';
 process.env.ENTITLEMENT_TRACKING_START = '';
-if (usedTemporaryPacks) {
-  process.env.WATER_PACKS = JSON.stringify([{ id: 'check_pack', litres: 5, pricePaise: 100, label: 'Check 5 L' }]);
-}
 if (usedTemporaryWebhookSecret) {
   process.env.RAZORPAY_WEBHOOK_SECRET = crypto.randomBytes(24).toString('hex');
 }
@@ -200,6 +196,35 @@ const main = async () => {
         record('Device acknowledgement over the broker is recorded in SQLite', Boolean(acked));
       }
 
+      // Live dashboard stream (SSE) for this household.
+      const ticket = (await api('POST', '/api/events/ticket', { token })).json?.data?.ticket;
+      const liveEvents = [];
+      const liveAbort = new AbortController();
+      const liveResponse = await fetch(`${base}/api/events?ticket=${ticket}`, { signal: liveAbort.signal });
+      (async () => {
+        const reader = liveResponse.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let index;
+            while ((index = buffer.indexOf('\n\n')) >= 0) {
+              const block = buffer.slice(0, index);
+              buffer = buffer.slice(index + 2);
+              const event = /event: (\S+)/.exec(block)?.[1];
+              const data = /data: (.*)/.exec(block)?.[1];
+              if (event) liveEvents.push({ event, data: data ? JSON.parse(data) : null });
+            }
+          }
+        } catch {
+          /* aborted */
+        }
+      })();
+      record('Live update stream opened with a single-use ticket', liveResponse.status === 200);
+
       const reading = { deviceId: deviceIdentifier, eventId: `chk-${runId}-1`, sequence: 1, deltaLitres: 1.5 };
       await publish('telemetry', reading);
       await publish('telemetry', reading); // QoS 1 style duplicate
@@ -210,6 +235,9 @@ const main = async () => {
       await sleep(1500);
       const count = await query('SELECT COUNT(*) AS n FROM water_readings WHERE event_id = ?', [reading.eventId]);
       record('Telemetry over the broker stored exactly once (duplicate ignored)', Boolean(stored) && Number(count.rows[0].n) === 1);
+      const liveReading = await waitFor(() => liveEvents.find((e) => e.event === 'update' && e.data?.types?.includes('reading')), 5000);
+      record('Dashboard live stream received the reading event (no refresh needed)', Boolean(liveReading), liveReading ? liveReading.data.types.join(',') : 'no event');
+      liveAbort.abort();
 
       await publish('telemetry', { deviceId: deviceIdentifier, eventId: `chk-${runId}-2`, sequence: 2, deltaLitres: 0.75 });
       const revoke = await waitForCommand((command) => command.authorized === false);
@@ -235,8 +263,13 @@ const main = async () => {
       if (!options.json?.data?.razorpayConfigured) {
         skip('Razorpay checks', 'RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET are blank');
       } else {
-        const packId = options.json.data.packs[0].id;
-        const order = await api('POST', '/api/water-purchases/orders', { token, body: { pack_id: packId } });
+        const buyLitres = 5;
+        const order = await api('POST', '/api/water-purchases/orders', { token, body: { litres: buyLitres } });
+        record(
+          'Order amount computed by the backend from litres x price',
+          order.json?.data?.amountPaise === buyLitres * options.json.data.pricing.pricePerLitrePaise,
+          `${buyLitres} L = ${order.json?.data?.amountPaise} paise`,
+        );
         const orderId = order.json?.data?.orderId;
         record('Real Razorpay TEST order created by the backend', order.status === 201 && /^order_/.test(orderId || ''), order.status === 201 ? `mode ${order.json.data.mode}` : order.json?.message);
 
@@ -258,7 +291,7 @@ const main = async () => {
           const after = await api('GET', '/api/water/entitlement', { token });
           record(
             'Webhook replay does not credit water twice',
-            replay.json?.data?.duplicate === true && after.json?.data?.entitlement?.purchasedLitres === options.json.data.packs[0].litres,
+            replay.json?.data?.duplicate === true && after.json?.data?.entitlement?.purchasedLitres === buyLitres,
             `purchased ${after.json?.data?.entitlement?.purchasedLitres} L`,
           );
 
@@ -310,7 +343,6 @@ main()
     const passed = results.filter((result) => result.ok === true).length;
     const skipped = results.filter((result) => result.ok === null).length;
     console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped.`);
-    if (usedTemporaryPacks) console.log('Note: WATER_PACKS is blank in .env; a temporary INR 1 test pack was used for this run only.');
     if (usedTemporaryWebhookSecret) console.log('Note: RAZORPAY_WEBHOOK_SECRET is blank in .env; a random secret was used for this run only.');
     process.exit(failed > 0 ? 1 : 0);
   });
