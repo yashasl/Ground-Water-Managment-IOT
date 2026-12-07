@@ -367,6 +367,11 @@ const verifyPayment = async ({ userId, orderId, order_id, paymentId, payment_id,
     throw new AppError('Razorpay payment does not belong to this order.', 400, 'PAYMENT_ORDER_MISMATCH');
   }
 
+  gatewayPayment = await razorpayService.captureIfAuthorized(
+    gatewayPayment,
+    razorpayService.amountToPaise(payment.amount),
+  );
+
   if (gatewayPayment.status !== 'captured') {
     throw new AppError('Payment has not been captured by Razorpay.', 409, 'PAYMENT_NOT_CAPTURED', {
       status: gatewayPayment.status,

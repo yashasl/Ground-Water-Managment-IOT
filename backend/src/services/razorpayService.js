@@ -41,6 +41,28 @@ const fetchPayment = async (paymentId) => {
   return razorpayConfig.client.payments.fetch(paymentId);
 };
 
+// Accounts set to manual capture leave a successful Checkout payment in the
+// 'authorized' state. Capture it here, but only when it is for exactly the
+// amount the backend expects; anything else is returned unchanged and is
+// then rejected by the caller's 'captured' check.
+const captureIfAuthorized = async (payment, expectedPaise) => {
+  if (!payment || payment.status !== 'authorized') {
+    return payment;
+  }
+  if (Number(payment.amount) !== Number(expectedPaise)) {
+    return payment;
+  }
+
+  assertConfigured();
+  try {
+    return await razorpayConfig.client.payments.capture(payment.id, Number(payment.amount), payment.currency);
+  } catch (error) {
+    throw new AppError('Razorpay could not capture the authorized payment.', 502, 'RAZORPAY_CAPTURE_FAILED', {
+      message: error?.error?.description || error.message,
+    });
+  }
+};
+
 const safeEqual = (expected, received) => {
   if (typeof expected !== 'string' || typeof received !== 'string') {
     return false;
@@ -74,6 +96,7 @@ module.exports = {
   createOrder,
   createOrderPaise,
   fetchPayment,
+  captureIfAuthorized,
   verifySignature,
   client: razorpayConfig.client,
   isConfigured: razorpayConfig.isConfigured,

@@ -301,16 +301,45 @@ describe('Checkout verify path (the only credit path when no webhook secret is s
       signature: checkoutSignature(orderId, paymentId),
     });
 
-  test('a payment Razorpay has not captured is refused and credits nothing', async () => {
+  test('a failed payment is refused and credits nothing', async () => {
     const orderId = await newOrder();
     const before = (await entitlement()).purchasedLitres;
     jest.spyOn(razorpayConfig.client.payments, 'fetch').mockResolvedValueOnce({
-      id: 'pay_auth_only', order_id: orderId, amount: 1000, currency: 'INR', status: 'authorized',
+      id: 'pay_failed', order_id: orderId, amount: 1000, currency: 'INR', status: 'failed',
     });
 
-    const response = await verify(orderId, 'pay_auth_only').expect(409);
+    const response = await verify(orderId, 'pay_failed').expect(409);
     expect(response.body.code).toBe('PAYMENT_NOT_CAPTURED');
     expect((await entitlement()).purchasedLitres).toBe(before);
+  });
+
+  test('an authorized payment for a wrong amount is not captured and credits nothing', async () => {
+    const orderId = await newOrder();
+    const before = (await entitlement()).purchasedLitres;
+    jest.spyOn(razorpayConfig.client.payments, 'fetch').mockResolvedValueOnce({
+      id: 'pay_wrong_amt', order_id: orderId, amount: 100, currency: 'INR', status: 'authorized',
+    });
+    const capture = jest.spyOn(razorpayConfig.client.payments, 'capture');
+
+    await verify(orderId, 'pay_wrong_amt').expect(409);
+    expect(capture).not.toHaveBeenCalled();
+    expect((await entitlement()).purchasedLitres).toBe(before);
+  });
+
+  test('an authorized payment (manual-capture account) is captured by the backend and credited', async () => {
+    const orderId = await newOrder();
+    const before = (await entitlement()).purchasedLitres;
+    jest.spyOn(razorpayConfig.client.payments, 'fetch').mockResolvedValueOnce({
+      id: 'pay_manual_cap', order_id: orderId, amount: 1000, currency: 'INR', status: 'authorized',
+    });
+    const capture = jest.spyOn(razorpayConfig.client.payments, 'capture').mockResolvedValueOnce({
+      id: 'pay_manual_cap', order_id: orderId, amount: 1000, currency: 'INR', status: 'captured',
+    });
+
+    const response = await verify(orderId, 'pay_manual_cap').expect(200);
+    expect(capture).toHaveBeenCalledWith('pay_manual_cap', 1000, 'INR');
+    expect(response.body.data).toMatchObject({ credited: true });
+    expect((await entitlement()).purchasedLitres).toBe(before + 5);
   });
 
   test('a payment belonging to a different order is refused', async () => {

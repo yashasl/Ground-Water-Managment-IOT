@@ -11,6 +11,7 @@ jest.mock('../../src/services/razorpayService', () => ({
   amountToPaise: (amount) => Math.round(Number(amount || 0) * 100),
   createOrder: jest.fn(),
   fetchPayment: jest.fn(),
+  captureIfAuthorized: jest.fn(async (payment) => payment),
   verifySignature: jest.fn(),
 }));
 
@@ -291,6 +292,30 @@ test('rejects a payment that Razorpay has not captured', async () => {
       signature: 'valid',
     }),
   ).rejects.toMatchObject({ code: 'PAYMENT_NOT_CAPTURED' });
+});
+
+test('captures an authorized payment for the exact amount, then clears the penalty', async () => {
+  razorpayService.fetchPayment.mockResolvedValue({
+    id: 'pay_test_1',
+    order_id: 'order_test_1',
+    amount: 7000,
+    currency: 'INR',
+    status: 'authorized',
+  });
+  razorpayService.captureIfAuthorized.mockImplementationOnce(async (payment) => ({ ...payment, status: 'captured' }));
+
+  const result = await paymentService.verifyPayment({
+    userId,
+    orderId: 'order_test_1',
+    paymentId: 'pay_test_1',
+    signature: 'valid',
+  });
+
+  expect(razorpayService.captureIfAuthorized).toHaveBeenCalledWith(
+    expect.objectContaining({ status: 'authorized' }),
+    7000,
+  );
+  expect(result.verified).toBe(true);
 });
 
 test('returns an idempotent success for an already verified payment without double-processing', async () => {
