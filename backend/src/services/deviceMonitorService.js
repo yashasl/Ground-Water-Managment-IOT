@@ -3,6 +3,7 @@ const pumpCommandModel = require('../models/pumpCommandModel');
 const pumpAuthorizationService = require('./pumpAuthorizationService');
 const { config } = require('../config/env');
 const logger = require('../utils/logger');
+const realtimeService = require('./realtimeService');
 
 let timer = null;
 let running = false;
@@ -27,6 +28,7 @@ const sweep = async () => {
     ]);
 
     if (devices.length > 0) {
+      devices.forEach((device) => realtimeService.notifyUser(device.user_id, 'device'));
       logger.info('Marked stale devices offline.', {
         count: devices.length,
         thresholdSeconds: config.deviceOfflineThresholdSeconds,

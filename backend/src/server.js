@@ -68,6 +68,7 @@ const shutdown = async (signal) => {
   }
 
   deviceMonitorService.stop();
+  require('./services/realtimeService').closeAll();
 
   if (server) {
     await new Promise((resolve) => server.close(resolve));

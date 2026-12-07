@@ -3,6 +3,8 @@ const pumpCommandModel = require('../models/pumpCommandModel');
 const deviceModel = require('../models/deviceModel');
 const mqttService = require('./mqttService');
 const logger = require('../utils/logger');
+const realtimeService = require('./realtimeService');
+
 const AppError = require('../utils/AppError');
 const { config } = require('../config/env');
 
@@ -60,6 +62,7 @@ const createAndPublish = async ({ deviceId, authorized, reason, expiresAt }) => 
   });
 
   const publishResult = await publishStoredCommand(device, command);
+  realtimeService.notifyUser(device.user_id, 'pump');
 
   return {
     ...command,
@@ -108,6 +111,10 @@ const acknowledgeCommand = async (commandId, { acknowledgementStatus, deviceId }
         await deviceModel.updateDeviceStatus(device.id, { pumpState });
       }
     }
+  }
+
+  if (device) {
+    realtimeService.notifyUser(device.user_id, 'pump');
   }
 
   return command;

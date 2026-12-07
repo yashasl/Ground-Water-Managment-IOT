@@ -4,6 +4,8 @@ const waterModel = require('../models/waterModel');
 const pumpAuthorizationService = require('./pumpAuthorizationService');
 const { calculatePenalty } = require('../utils/calculatePenalty');
 const AppError = require('../utils/AppError');
+const realtimeService = require('./realtimeService');
+
 
 const recalculatePenaltyForPeriod = async ({
   userId,
@@ -141,6 +143,7 @@ const markPenaltyPaid = async (id) => {
     throw new AppError('Penalty state changed; refresh and try again.', 409, 'PENALTY_UPDATE_FAILED');
   }
   await pumpAuthorizationService.evaluateAfterPayment(penalty.user_id);
+  realtimeService.notifyUser(penalty.user_id, 'payment');
   return penalty;
 };
 
@@ -158,6 +161,7 @@ const markPenaltyWaived = async (id) => {
     throw new AppError('Penalty state changed; refresh and try again.', 409, 'PENALTY_UPDATE_FAILED');
   }
   await pumpAuthorizationService.evaluateAfterPayment(penalty.user_id);
+  realtimeService.notifyUser(penalty.user_id, 'payment');
   return penalty;
 };
 

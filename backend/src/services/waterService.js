@@ -9,6 +9,8 @@ const { config } = require('../config/env');
 const { generateReadingId } = require('../utils/generateReadingId');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
+const realtimeService = require('./realtimeService');
+
 
 const getMonthRange = (month, year) => {
   const startDate = new Date(year, month - 1, 1);
@@ -158,6 +160,10 @@ const ingestReading = async ({
       eventId: readingEventId,
       message: error.message,
     });
+  }
+
+  if (!result.duplicate) {
+    realtimeService.notifyUser(effectiveUserId, 'reading');
   }
 
   return {

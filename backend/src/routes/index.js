@@ -9,6 +9,7 @@ const deviceRoutes = require('./deviceRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
 const adminRoutes = require('./adminRoutes');
 const waterPurchaseRoutes = require('./waterPurchaseRoutes');
+const eventsRoutes = require('./eventsRoutes');
 
 const router = express.Router();
 
@@ -33,5 +34,6 @@ router.use('/devices', deviceRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/admin', adminRoutes);
 router.use('/water-purchases', waterPurchaseRoutes);
+router.use('/events', eventsRoutes);
 
 module.exports = router;

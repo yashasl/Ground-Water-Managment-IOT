@@ -4,6 +4,7 @@ const pumpControlService = require('./pumpControlService');
 const pumpAuthorizationService = require('./pumpAuthorizationService');
 const mqttConfig = require('../config/mqtt');
 const { config } = require('../config/env');
+const realtimeService = require('./realtimeService');
 
 const logger = require('../utils/logger');
 const AppError = require('../utils/AppError');
@@ -230,6 +231,7 @@ const handleStatus = async (topicDeviceIdentifier, payload) => {
     lastError,
     lastStatus: payload,
   });
+  realtimeService.notifyUser(device.user_id, 'device');
 
   // CLAUDE.md contract: { lastCommandId, acknowledged: true|false }.
   // Older shape: { commandId, acknowledgementStatus }.
@@ -317,6 +319,7 @@ const handlePresence = async (topicDeviceIdentifier, payload) => {
   }
   if (device.connection_status !== presence) {
     await deviceModel.updateDeviceStatus(device.id, { connectionStatus: presence });
+    realtimeService.notifyUser(device.user_id, 'device');
   }
   return { accepted: true, deviceId: device.id, presenceOnly: true, connectionStatus: presence };
 };

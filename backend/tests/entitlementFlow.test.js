@@ -393,6 +393,31 @@ describe('Checkout verify path (the only credit path when no webhook secret is s
   });
 });
 
+describe('live dashboard notifications', () => {
+  test('a credited payment and a new reading notify only the owning household', async () => {
+    const realtimeService = require('../src/services/realtimeService');
+    const spy = jest.spyOn(realtimeService, 'notifyUser');
+
+    const order = await auth(request(app).post('/api/water-purchases/orders')).send({ litres: 3 }).expect(201);
+    const body = capturedEvent({ orderId: order.body.data.orderId, paymentId: 'pay_notify_1', amount: 600 });
+    await request(app)
+      .post('/api/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set('X-Razorpay-Signature', signWebhook(body))
+      .set('X-Razorpay-Event-Id', 'evt_notify_1')
+      .send(body)
+      .expect(200);
+    await telemetry({ deviceId: DEVICE, eventId: 'notify-reading-1', deltaLitres: 0.1 });
+
+    expect(spy).toHaveBeenCalledWith(USER_ID, 'payment');
+    expect(spy).toHaveBeenCalledWith(USER_ID, 'reading');
+    // No 'pump' event here: water is still available and a current pump-ON
+    // command exists, so no new command is sent (no repeated commands).
+    expect(spy.mock.calls.every(([userId]) => userId === USER_ID)).toBe(true);
+    spy.mockRestore();
+  });
+});
+
 describe('cumulative-only telemetry', () => {
   test('adds the difference between totals, never the total itself, and handles a counter reset', async () => {
     const before = (await entitlement()).consumedLitres;

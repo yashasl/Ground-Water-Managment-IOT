@@ -8,6 +8,8 @@ const { withTransaction, isUniqueConstraintError } = require('../config/db');
 const { config } = require('../config/env');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
+const realtimeService = require('./realtimeService');
+
 
 const normalizePaymentStatus = (status) => {
   if (['created', 'pending', 'paid', 'failed', 'refunded'].includes(status)) {
@@ -249,6 +251,7 @@ const processCapturedPayment = async ({
 
   let pumpStatus = null;
   if (!result.alreadyProcessed) {
+    realtimeService.notifyUser(result.payment.user_id, 'payment');
     try {
       pumpStatus = await pumpAuthorizationService.evaluateAfterPayment(result.payment.user_id);
     } catch (error) {

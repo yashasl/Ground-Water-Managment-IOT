@@ -151,7 +151,7 @@ const markStaleDevicesOffline = async (thresholdSeconds) => {
      SET connection_status = 'offline', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE connection_status = 'online'
        AND (last_seen IS NULL OR last_seen < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?))
-     RETURNING id, device_identifier, last_seen`,
+     RETURNING id, user_id, device_identifier, last_seen`,
     [`-${thresholdSeconds} seconds`],
   );
   return result.rows;

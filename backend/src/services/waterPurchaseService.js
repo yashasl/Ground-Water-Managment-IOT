@@ -10,6 +10,7 @@ const { withTransaction } = require('../config/db');
 const { config } = require('../config/env');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
+const realtimeService = require('./realtimeService');
 
 
 // Additional-water purchases (CLAUDE.md section 7). The browser sends only the
@@ -193,6 +194,7 @@ const creditPurchase = async ({ orderId, paymentId, amountPaise, currency, sourc
 
   let pump = null;
   if (result.credited) {
+    realtimeService.notifyUser(result.purchase.user_id, 'payment');
     try {
       pump = await pumpAuthorizationService.evaluateAfterWaterPurchase(result.purchase.user_id);
     } catch (error) {
@@ -351,7 +353,8 @@ const handleWebhook = async ({ rawBody, signature, eventIdHeader }) => {
 
   if (!CAPTURE_EVENTS.has(eventType)) {
     if (eventType === 'payment.failed' && orderId) {
-      await waterPurchaseModel.markPurchaseFailed(orderId);
+      const failedPurchase = await waterPurchaseModel.markPurchaseFailed(orderId);
+      if (failedPurchase) realtimeService.notifyUser(failedPurchase.user_id, 'payment');
     }
     return finish('ignored');
   }
