@@ -5,6 +5,7 @@ const penaltyModel = require('../models/penaltyModel');
 const penaltyService = require('./penaltyService');
 const pumpAuthorizationService = require('./pumpAuthorizationService');
 const { withTransaction, isUniqueConstraintError } = require('../config/db');
+const { config } = require('../config/env');
 const { generateReadingId } = require('../utils/generateReadingId');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
@@ -68,13 +69,39 @@ const ingestReading = async ({
         return { reading: existing, duplicate: true, penalty: null };
       }
 
+      // Prefer the interval volume. When firmware reports only a cumulative
+      // total, add the difference from the previous total instead of adding
+      // the total itself. A lower total means the counter was reset, so the
+      // new total is the volume since the reset. The first cumulative report
+      // is a baseline and adds nothing.
+      let effectiveDelta = deltaLitres;
+      if (effectiveDelta === undefined || effectiveDelta === null) {
+        const previous = await waterModel.getLatestCumulativeByDevice(device.id, { client });
+        if (!previous) {
+          effectiveDelta = 0;
+        } else {
+          const previousTotal = Number(previous.cumulative_litres);
+          effectiveDelta = cumulativeLitres >= previousTotal ? cumulativeLitres - previousTotal : cumulativeLitres;
+        }
+        effectiveDelta = Math.round(effectiveDelta * 1000000) / 1000000;
+
+        const maxDelta = config.entitlement.maxReadingDeltaLitres;
+        if (maxDelta > 0 && effectiveDelta > maxDelta) {
+          throw new AppError(
+            `Derived reading volume ${effectiveDelta} L exceeds the plausibility limit of ${maxDelta} L.`,
+            422,
+            'IMPLAUSIBLE_READING',
+          );
+        }
+      }
+
       const reading = await waterModel.createReading(
         {
           deviceId: device.id,
           userId: effectiveUserId,
           eventId: readingEventId,
           sequenceNumber,
-          deltaLitres,
+          deltaLitres: effectiveDelta,
           cumulativeLitres,
           deviceTimestamp: deviceTimestamp || receivedAt.toISOString(),
         },

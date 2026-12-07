@@ -11,7 +11,12 @@ jest.mock('../src/services/pumpControlService', () => ({
   acknowledgeCommand: jest.fn(),
 }));
 
+jest.mock('../src/services/pumpAuthorizationService', () => ({
+  evaluateAfterTelemetry: jest.fn(),
+}));
+
 const deviceModel = require('../src/models/deviceModel');
+const pumpAuthorizationService = require('../src/services/pumpAuthorizationService');
 const waterService = require('../src/services/waterService');
 const pumpControlService = require('../src/services/pumpControlService');
 const telemetryService = require('../src/services/telemetryService');
@@ -215,4 +220,66 @@ test('routes messages by topic and ignores unsupported channels', async () => {
   await expect(
     telemetryService.handleMessage('groundwater/GW-ESP32-001/command', { authorized: true }),
   ).resolves.toBeNull();
+});
+
+// ---- CLAUDE.md contract field names ----------------------------------------
+
+test('accepts the CLAUDE.md telemetry shape (sequence, totalLitres, uptimeMs)', () => {
+  const telemetry = telemetryService.validateTelemetryPayload(
+    { deviceId: 'GW-ESP32-001', eventId: 'evt-9', sequence: 101, deltaLitres: 0.25, totalLitres: 2.25, uptimeMs: 120000 },
+    'GW-ESP32-001',
+  );
+  expect(telemetry).toMatchObject({ sequenceNumber: 101, deltaLitres: 0.25, cumulativeLitres: 2.25 });
+});
+
+test('accepts cumulative-only telemetry but rejects telemetry with no volume at all', () => {
+  const telemetry = telemetryService.validateTelemetryPayload(
+    { deviceId: 'GW-ESP32-001', eventId: 'evt-10', totalLitres: 5 },
+    'GW-ESP32-001',
+  );
+  expect(telemetry.deltaLitres).toBeUndefined();
+  expect(telemetry.cumulativeLitres).toBe(5);
+
+  expect(() =>
+    telemetryService.validateTelemetryPayload({ deviceId: 'GW-ESP32-001', eventId: 'evt-11' }, 'GW-ESP32-001'),
+  ).toThrow(expect.objectContaining({ code: 'INVALID_TELEMETRY' }));
+});
+
+test('rejects an implausibly large interval reading', () => {
+  expect(() =>
+    telemetryService.validateTelemetryPayload(
+      { deviceId: 'GW-ESP32-001', eventId: 'evt-12', deltaLitres: 1000000 },
+      'GW-ESP32-001',
+    ),
+  ).toThrow(expect.objectContaining({ code: 'IMPLAUSIBLE_READING' }));
+});
+
+test('maps a CLAUDE.md status acknowledgement and evaluates pump access when online', async () => {
+  await telemetryService.handleStatus('GW-ESP32-001', {
+    deviceId: 'GW-ESP32-001',
+    status: 'online',
+    pumpState: 'off',
+    lastCommandId: 'pump_command_7',
+    acknowledged: true,
+  });
+
+  expect(pumpControlService.acknowledgeCommand).toHaveBeenCalledWith('pump_command_7', {
+    acknowledgementStatus: 'acknowledged',
+    deviceId: device.id,
+  });
+  expect(pumpAuthorizationService.evaluateAfterTelemetry).toHaveBeenCalledWith(device.user_id);
+});
+
+test('maps acknowledged=false to a failed acknowledgement', async () => {
+  await telemetryService.handleStatus('GW-ESP32-001', {
+    status: 'offline',
+    lastCommandId: 'pump_command_8',
+    acknowledged: false,
+  });
+
+  expect(pumpControlService.acknowledgeCommand).toHaveBeenCalledWith('pump_command_8', {
+    acknowledgementStatus: 'failed',
+    deviceId: device.id,
+  });
+  expect(pumpAuthorizationService.evaluateAfterTelemetry).not.toHaveBeenCalled();
 });

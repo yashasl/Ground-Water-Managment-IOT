@@ -1,7 +1,9 @@
 const deviceModel = require('../models/deviceModel');
 const waterService = require('./waterService');
 const pumpControlService = require('./pumpControlService');
+const pumpAuthorizationService = require('./pumpAuthorizationService');
 const mqttConfig = require('../config/mqtt');
+const { config } = require('../config/env');
 const logger = require('../utils/logger');
 const AppError = require('../utils/AppError');
 
@@ -46,12 +48,24 @@ const validateTelemetryPayload = (payload, topicDeviceIdentifier) => {
     throw new AppError('Telemetry device ID does not match the topic.', 400, 'DEVICE_ID_MISMATCH');
   }
 
-  const deltaLitres = numberOrUndefined(payload.deltaLitres ?? payload.delta_litres);
-  if (deltaLitres === undefined || deltaLitres < 0) {
+  const rawDelta = payload.deltaLitres ?? payload.delta_litres;
+  const deltaLitres = numberOrUndefined(rawDelta);
+  if ((rawDelta !== undefined && rawDelta !== null && deltaLitres === undefined) || deltaLitres < 0) {
     throw new AppError('Telemetry delta litres must be a non-negative number.', 400, 'INVALID_TELEMETRY');
   }
 
-  const sequenceNumber = numberOrUndefined(payload.sequenceNumber ?? payload.sequence_number);
+  const maxDelta = config.entitlement.maxReadingDeltaLitres;
+  if (deltaLitres !== undefined && maxDelta > 0 && deltaLitres > maxDelta) {
+    throw new AppError(
+      `Telemetry delta litres exceeds the plausibility limit of ${maxDelta} L.`,
+      422,
+      'IMPLAUSIBLE_READING',
+    );
+  }
+
+  // `sequence` is the field name in the CLAUDE.md contract; the other names
+  // are kept for existing firmware/tests.
+  const sequenceNumber = numberOrUndefined(payload.sequenceNumber ?? payload.sequence_number ?? payload.sequence);
   if (sequenceNumber !== undefined && (!Number.isInteger(sequenceNumber) || sequenceNumber < 0)) {
     throw new AppError('Telemetry sequence number must be a non-negative integer.', 400, 'INVALID_TELEMETRY');
   }
@@ -71,6 +85,14 @@ const validateTelemetryPayload = (payload, topicDeviceIdentifier) => {
   const cumulativeLitres = numberOrUndefined(payload.cumulativeLitres ?? payload.cumulative_litres ?? payload.totalLitres);
   if (cumulativeLitres !== undefined && cumulativeLitres < 0) {
     throw new AppError('Cumulative litres must be non-negative.', 400, 'INVALID_TELEMETRY');
+  }
+
+  if (deltaLitres === undefined && cumulativeLitres === undefined) {
+    throw new AppError(
+      'Telemetry requires deltaLitres (preferred) or a cumulative totalLitres value.',
+      400,
+      'INVALID_TELEMETRY',
+    );
   }
 
   const rawTimestamp = payload.deviceTimestamp || payload.device_timestamp || payload.timestamp;
@@ -188,9 +210,14 @@ const handleStatus = async (topicDeviceIdentifier, payload) => {
     lastStatus: payload,
   });
 
-  const commandId = payload.commandId || payload.command_id;
-  const acknowledgementStatus =
+  // CLAUDE.md contract: { lastCommandId, acknowledged: true|false }.
+  // Older shape: { commandId, acknowledgementStatus }.
+  const commandId = payload.commandId || payload.command_id || payload.lastCommandId || payload.last_command_id;
+  let acknowledgementStatus =
     payload.acknowledgementStatus || payload.acknowledgement_status || payload.ackStatus || payload.ack_status;
+  if (!acknowledgementStatus && typeof payload.acknowledged === 'boolean') {
+    acknowledgementStatus = payload.acknowledged ? 'acknowledged' : 'failed';
+  }
 
   if (commandId && acknowledgementStatus) {
     try {
@@ -201,6 +228,19 @@ const handleStatus = async (topicDeviceIdentifier, payload) => {
     } catch (error) {
       logger.warn('Device status acknowledgement could not be applied.', {
         commandId,
+        message: error.message,
+      });
+    }
+  }
+
+  // A device that comes online with no current command (for example a new
+  // pump that defaults to OFF) needs the backend to decide its access.
+  if (rawConnectionStatus === 'online') {
+    try {
+      await pumpAuthorizationService.evaluateAfterTelemetry(device.user_id);
+    } catch (error) {
+      logger.error('Pump authorization evaluation failed after device status.', {
+        deviceId: device.id,
         message: error.message,
       });
     }
@@ -220,9 +260,12 @@ const handleAck = async (topicDeviceIdentifier, payload) => {
     return { accepted: false, reason: 'UNREGISTERED_DEVICE' };
   }
 
-  const commandId = payload.commandId || payload.command_id;
-  const acknowledgementStatus =
+  const commandId = payload.commandId || payload.command_id || payload.lastCommandId;
+  let acknowledgementStatus =
     payload.status || payload.acknowledgementStatus || payload.acknowledgement_status || payload.ackStatus;
+  if (!acknowledgementStatus && typeof payload.acknowledged === 'boolean') {
+    acknowledgementStatus = payload.acknowledged ? 'acknowledged' : 'failed';
+  }
 
   if (!commandId || !acknowledgementStatus) {
     throw new AppError('Acknowledgement requires commandId and status.', 400, 'INVALID_ACKNOWLEDGEMENT');
