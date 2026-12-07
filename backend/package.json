@@ -12,6 +12,7 @@
     "db:migrate": "node scripts/migrateDb.js",
     "db:seed": "node scripts/seedDb.js",
     "db:setup": "npm run db:init && npm run db:migrate && npm run db:seed",
+    "check:live": "node scripts/liveConnectivityCheck.js",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --runInBand",
