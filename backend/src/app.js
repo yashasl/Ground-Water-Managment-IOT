@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { config } = require('./config/env');
 const routes = require('./routes');
+const webhookRoutes = require('./routes/webhookRoutes');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const notFound = require('./middleware/notFound');
 const errorMiddleware = require('./middleware/errorMiddleware');
@@ -28,6 +29,9 @@ app.use(
     },
   }),
 );
+
+// Must precede express.json() so the webhook sees the raw signed body.
+app.use(config.apiPrefix, webhookRoutes);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));

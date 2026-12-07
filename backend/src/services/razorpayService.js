@@ -21,6 +21,21 @@ const createOrder = async ({ amount, currency = razorpayConfig.currency, receipt
   });
 };
 
+// Water packs are priced in integer paise, so no rupee conversion is applied.
+const createOrderPaise = async ({ amountPaise, currency = razorpayConfig.currency, receipt, notes = {} }) => {
+  assertConfigured();
+  if (!Number.isInteger(amountPaise) || amountPaise < 100) {
+    throw new AppError('Order amount must be an integer of at least 100 paise.', 400, 'INVALID_ORDER_AMOUNT');
+  }
+
+  return razorpayConfig.client.orders.create({
+    amount: amountPaise,
+    currency,
+    receipt,
+    notes,
+  });
+};
+
 const fetchPayment = async (paymentId) => {
   assertConfigured();
   return razorpayConfig.client.payments.fetch(paymentId);
@@ -57,6 +72,7 @@ const verifySignature = ({ orderId, paymentId, signature, secret = razorpayConfi
 module.exports = {
   amountToPaise,
   createOrder,
+  createOrderPaise,
   fetchPayment,
   verifySignature,
   client: razorpayConfig.client,
