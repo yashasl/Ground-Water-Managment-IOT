@@ -15,8 +15,14 @@ const sweep = async () => {
   running = true;
 
   try {
+    // Presence comes from MQTT status messages (online on connect, Last Will
+    // "offline" on unexpected disconnect). This timeout is only a fallback for
+    // firmware without a Last Will; DEVICE_OFFLINE_THRESHOLD_SECONDS=0 turns
+    // it off. Status heartbeats count as activity, so an idle device with no
+    // water flowing is not marked offline while it keeps publishing status.
+    const threshold = config.deviceOfflineThresholdSeconds;
     const [devices, expiredCommands] = await Promise.all([
-      deviceModel.markStaleDevicesOffline(config.deviceOfflineThresholdSeconds),
+      threshold > 0 ? deviceModel.markStaleDevicesOffline(threshold) : Promise.resolve([]),
       pumpCommandModel.markExpiredCommands(),
     ]);
 

@@ -4,6 +4,7 @@ const pumpControlService = require('./pumpControlService');
 const pumpAuthorizationService = require('./pumpAuthorizationService');
 const mqttConfig = require('../config/mqtt');
 const { config } = require('../config/env');
+
 const logger = require('../utils/logger');
 const AppError = require('../utils/AppError');
 
@@ -299,6 +300,27 @@ const handleAck = async (topicDeviceIdentifier, payload) => {
   return { accepted: true, command };
 };
 
+// Presence from a retained status message (typically the device's Last Will
+// "offline" or its retained "online"). Only the connection status is applied;
+// last_seen is not advanced because the message may be old.
+const PRESENCE_WORDS = { online: 'online', offline: 'offline', unknown: 'unknown', locked: 'online', unlocked: 'online' };
+
+const handlePresence = async (topicDeviceIdentifier, payload) => {
+  assertPayloadObject(payload, 'INVALID_DEVICE_STATUS');
+  const presence = PRESENCE_WORDS[String(payload.status ?? payload.connectionStatus ?? '').toLowerCase()];
+  if (!presence) {
+    return { accepted: false, reason: 'RETAINED_STATUS_WITHOUT_PRESENCE' };
+  }
+  const device = await deviceModel.getDeviceByIdentifier(topicDeviceIdentifier);
+  if (!device) {
+    return { accepted: false, reason: 'UNREGISTERED_DEVICE' };
+  }
+  if (device.connection_status !== presence) {
+    await deviceModel.updateDeviceStatus(device.id, { connectionStatus: presence });
+  }
+  return { accepted: true, deviceId: device.id, presenceOnly: true, connectionStatus: presence };
+};
+
 const handleMessage = async (topic, payload, { retain = false } = {}) => {
   const parsedTopic = topicParts(topic);
   if (!parsedTopic) {
@@ -306,12 +328,18 @@ const handleMessage = async (topic, payload, { retain = false } = {}) => {
     return null;
   }
 
-  // A retained status/ack is replayed by the broker on every (re)subscribe,
-  // so it describes some earlier moment and would overwrite the live device
-  // state. Devices must publish status and acks with retain=false. Retained
-  // telemetry is still processed: event IDs make a replay harmless.
-  if (retain && parsedTopic.channel !== 'telemetry') {
-    logger.warn('Ignored a retained MQTT status/ack message (stale replay). Publish with retain=false.', { topic });
+  // The broker replays a retained message on every (re)subscribe, so it
+  // describes some earlier moment:
+  // - retained status: used for presence only (online/offline). This is how
+  //   an MQTT Last Will "offline" or a retained "online" survives a backend
+  //   restart. Pump state, acknowledgements and errors in it are ignored.
+  // - retained ack: ignored.
+  // - retained telemetry: processed; event IDs make a replay harmless.
+  if (retain && parsedTopic.channel === 'status') {
+    return handlePresence(parsedTopic.deviceIdentifier, payload);
+  }
+  if (retain && parsedTopic.channel === 'ack') {
+    logger.warn('Ignored a retained MQTT acknowledgement (stale replay). Publish acks with retain=false.', { topic });
     return { accepted: false, reason: 'RETAINED_MESSAGE_IGNORED' };
   }
 
@@ -327,6 +355,7 @@ const handleMessage = async (topic, payload, { retain = false } = {}) => {
 };
 
 module.exports = {
+  handlePresence,
   topicParts,
   validateTelemetryPayload,
   handleTelemetry,

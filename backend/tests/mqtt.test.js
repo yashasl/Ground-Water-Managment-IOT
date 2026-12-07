@@ -284,10 +284,10 @@ test('maps acknowledged=false to a failed acknowledgement', async () => {
   expect(pumpAuthorizationService.evaluateAfterTelemetry).not.toHaveBeenCalled();
 });
 
-test('ignores retained status and ack messages because they are stale broker replays', async () => {
+test('uses a retained status only for presence and ignores retained acks', async () => {
   const status = await telemetryService.handleMessage(
     'groundwater/GW-ESP32-001/status',
-    { status: 'online', pumpState: 'off' },
+    { status: 'online', pumpState: 'off', lastCommandId: 'pump_old', acknowledged: true },
     { retain: true },
   );
   const ack = await telemetryService.handleMessage(
@@ -296,10 +296,36 @@ test('ignores retained status and ack messages because they are stale broker rep
     { retain: true },
   );
 
-  expect(status).toEqual({ accepted: false, reason: 'RETAINED_MESSAGE_IGNORED' });
+  expect(status).toMatchObject({ accepted: true, presenceOnly: true, connectionStatus: 'online' });
+  // Only presence is applied: no pump state, no last_seen, no acknowledgement.
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledTimes(1);
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledWith(device.id, { connectionStatus: 'online' });
   expect(ack).toEqual({ accepted: false, reason: 'RETAINED_MESSAGE_IGNORED' });
-  expect(deviceModel.updateDeviceStatus).not.toHaveBeenCalled();
   expect(pumpControlService.acknowledgeCommand).not.toHaveBeenCalled();
+  expect(pumpAuthorizationService.evaluateAfterTelemetry).not.toHaveBeenCalled();
+});
+
+test('a retained Last Will "offline" marks an online device offline', async () => {
+  deviceModel.getDeviceByIdentifier.mockResolvedValue({ ...device, connection_status: 'online' });
+
+  const result = await telemetryService.handleMessage(
+    'groundwater/GW-ESP32-001/status',
+    { deviceId: 'GW-ESP32-001', status: 'offline' },
+    { retain: true },
+  );
+
+  expect(result).toMatchObject({ accepted: true, connectionStatus: 'offline' });
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledWith(device.id, { connectionStatus: 'offline' });
+});
+
+test('a live (non-retained) Last Will "offline" marks the device offline', async () => {
+  await telemetryService.handleMessage('groundwater/GW-ESP32-001/status', { deviceId: 'GW-ESP32-001', status: 'offline' });
+
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledWith(
+    device.id,
+    expect.objectContaining({ connectionStatus: 'offline' }),
+  );
+  expect(pumpAuthorizationService.evaluateAfterTelemetry).not.toHaveBeenCalled();
 });
 
 test('still processes retained telemetry (event IDs make replays harmless)', async () => {
