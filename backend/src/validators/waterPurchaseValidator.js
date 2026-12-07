@@ -1,16 +1,12 @@
 const { body } = require('express-validator');
 
 const createWaterOrderValidation = [
-  body('pack_id')
-    .customSanitizer((value, { req }) => value || req.body.packId)
-    .isString()
-    .withMessage('Pack ID is required.')
-    .bail()
-    .trim()
-    .matches(/^[A-Za-z0-9_-]{1,32}$/)
-    .withMessage('Pack ID is invalid.'),
-  // Any client-supplied price, amount, or litres value is ignored: the
-  // backend reads them from WATER_PACKS.
+  // Detailed litre rules (range, step, format) are enforced by
+  // waterPurchaseService.parseLitres so there is one source of truth. Any
+  // client-supplied amount or price is ignored.
+  body('litres')
+    .custom((value) => value !== undefined && value !== null && String(value).trim() !== '')
+    .withMessage('Enter the number of litres to buy.'),
 ];
 
 const verifyWaterPurchaseValidation = [

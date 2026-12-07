@@ -211,6 +211,8 @@ CREATE TABLE IF NOT EXISTS water_purchases (
   pack_id TEXT NOT NULL,
   litres NUMERIC NOT NULL,
   amount_paise INTEGER NOT NULL,
+  -- Added by migration 013 (price recorded per order).
+  price_per_litre_paise INTEGER CHECK (price_per_litre_paise IS NULL OR price_per_litre_paise > 0),
   currency TEXT NOT NULL DEFAULT 'INR',
   razorpay_order_id TEXT NOT NULL UNIQUE,
   razorpay_payment_id TEXT UNIQUE,

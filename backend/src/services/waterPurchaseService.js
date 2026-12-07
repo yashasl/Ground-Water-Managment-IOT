@@ -11,29 +11,77 @@ const { config } = require('../config/env');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
 
-// Additional-water purchases (CLAUDE.md section 7). The browser picks a pack
-// ID only; litres and price always come from WATER_PACKS on the server.
-// Litres are credited once, inside a transaction, after either a verified
-// Checkout signature plus gateway fetch, or a signed webhook.
 
-const getPacks = () => config.entitlement.waterPacks;
+// Additional-water purchases (CLAUDE.md section 7). The browser sends only the
+// number of litres; the price per litre and the amount always come from the
+// backend configuration. Litres are credited once, inside a transaction,
+// after either a verified Checkout signature plus gateway fetch, or a signed
+// webhook.
+
+const pricing = () => config.entitlement.waterPurchase;
+
+const decimalsOf = (value) => {
+  const text = String(value);
+  return text.includes('.') ? text.split('.')[1].length : 0;
+};
+
+// Strict litre parser. Accepts a JSON number or a plain decimal string such as
+// "5" or "2.5". Rejects empty, zero, negative, exponent ("1e3"), letters,
+// values outside the configured range, and precision finer than the step.
+const parseLitres = (raw) => {
+  const { minLitres, maxLitres, litreStep } = pricing();
+  const invalid = (message) => new AppError(message, 400, 'INVALID_LITRES');
+
+  if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) {
+    throw invalid('Enter the number of litres to buy.');
+  }
+  if (typeof raw !== 'number' && typeof raw !== 'string') {
+    throw invalid('Litres must be a number.');
+  }
+  const text = String(raw).trim();
+  if (!/^\d+(\.\d+)?$/.test(text)) {
+    throw invalid('Litres must be a positive number using digits only (for example 5).');
+  }
+  const litres = Number(text);
+  if (!Number.isFinite(litres) || litres <= 0) {
+    throw invalid('Litres must be greater than 0.');
+  }
+  if (litres < minLitres) {
+    throw invalid(`The minimum purchase is ${minLitres} L.`);
+  }
+  if (litres > maxLitres) {
+    throw invalid(`The maximum purchase is ${maxLitres} L at a time.`);
+  }
+  // Compare in integer units of the step's precision to avoid float error.
+  const scale = 10 ** Math.max(decimalsOf(litreStep), decimalsOf(text));
+  if (Math.round(litres * scale) % Math.round(litreStep * scale) !== 0) {
+    throw invalid(
+      litreStep === 1 ? 'Enter whole litres only (no decimals).' : `Litres must be a multiple of ${litreStep} L.`,
+    );
+  }
+  return litres;
+};
+
+// Authoritative amount in integer paise.
+const amountForLitres = (litres) => Math.round(litres * pricing().pricePerLitrePaise);
 
 const getOptions = async (userId) => {
   const entitlement = await entitlementService.getEntitlement(userId);
+  const { pricePerLitrePaise, minLitres, maxLitres, litreStep } = pricing();
   return {
-    purchasesEnabled: getPacks().length > 0 && razorpayService.isConfigured,
-    packsConfigured: getPacks().length > 0,
+    purchasesEnabled: pricePerLitrePaise > 0 && razorpayService.isConfigured,
+    pricingConfigured: pricePerLitrePaise > 0,
     razorpayConfigured: razorpayService.isConfigured,
     testMode: razorpayService.testMode,
     currency: razorpayService.currency,
     keyId: razorpayService.keyId || null,
-    packs: getPacks().map((pack) => ({
-      id: pack.id,
-      label: pack.label,
-      litres: pack.litres,
-      pricePaise: pack.pricePaise,
-      price: pack.pricePaise / 100,
-    })),
+    pricing: {
+      pricePerLitrePaise,
+      pricePerLitre: pricePerLitrePaise / 100,
+      minLitres,
+      maxLitres,
+      litreStep,
+    },
     entitlement,
   };
 };
@@ -41,8 +89,10 @@ const getOptions = async (userId) => {
 const formatPurchase = (purchase) =>
   purchase && {
     id: purchase.id,
-    packId: purchase.pack_id,
     litres: Number(purchase.litres),
+    pricePerLitrePaise: purchase.price_per_litre_paise === null || purchase.price_per_litre_paise === undefined
+      ? null
+      : Number(purchase.price_per_litre_paise),
     amountPaise: Number(purchase.amount_paise),
     amount: Number(purchase.amount_paise) / 100,
     currency: purchase.currency,
@@ -55,10 +105,11 @@ const formatPurchase = (purchase) =>
     createdAt: purchase.created_at,
   };
 
-const createOrder = async ({ userId, packId }) => {
-  if (!getPacks().length) {
+const createOrder = async ({ userId, litres: rawLitres }) => {
+  const { pricePerLitrePaise } = pricing();
+  if (!(pricePerLitrePaise > 0)) {
     throw new AppError(
-      'Additional-water purchases are not configured. The project owner must set WATER_PACKS on the backend.',
+      'Additional-water purchases are not configured (WATER_PRICE_PER_LITRE_PAISE is 0).',
       503,
       'WATER_PURCHASE_NOT_CONFIGURED',
     );
@@ -67,28 +118,30 @@ const createOrder = async ({ userId, packId }) => {
     throw new AppError('Razorpay is not configured on the backend.', 503, 'RAZORPAY_NOT_CONFIGURED');
   }
 
-  const pack = getPacks().find((entry) => entry.id === packId);
-  if (!pack) {
-    throw new AppError('Unknown water pack.', 400, 'INVALID_WATER_PACK');
+  const litres = parseLitres(rawLitres);
+  const amountPaise = amountForLitres(litres);
+  if (amountPaise < 100) {
+    throw new AppError('The order amount is below the Razorpay minimum of INR 1.', 400, 'INVALID_LITRES');
   }
 
   const currency = String(razorpayService.currency).toUpperCase();
   const order = await razorpayService.createOrderPaise({
-    amountPaise: pack.pricePaise,
+    amountPaise,
     currency,
-    receipt: `wtr_${pack.id}_${Date.now().toString(36)}`.slice(0, 40),
-    notes: { userId, purpose: 'water_purchase', packId: pack.id, litres: String(pack.litres) },
+    receipt: `wtr_${litres}L_${Date.now().toString(36)}`.slice(0, 40),
+    notes: { userId, purpose: 'water_purchase', litres: String(litres), pricePerLitrePaise: String(pricePerLitrePaise) },
   });
 
-  if (Number(order.amount) !== pack.pricePaise) {
+  if (Number(order.amount) !== amountPaise) {
     throw new AppError('Razorpay returned an unexpected order amount.', 502, 'RAZORPAY_ORDER_MISMATCH');
   }
 
   const purchase = await waterPurchaseModel.createPurchase({
     userId,
-    packId: pack.id,
-    litres: pack.litres,
-    amountPaise: pack.pricePaise,
+    packId: 'per_litre',
+    litres,
+    amountPaise,
+    pricePerLitrePaise,
     currency,
     orderId: order.id,
   });
@@ -99,7 +152,9 @@ const createOrder = async ({ userId, packId }) => {
     orderId: order.id,
     keyId: razorpayService.keyId,
     mode: razorpayService.testMode ? 'test' : 'live',
-    pack: { id: pack.id, label: pack.label, litres: pack.litres, pricePaise: pack.pricePaise },
+    litres,
+    amountPaise,
+    pricePerLitrePaise,
   };
 };
 
@@ -353,6 +408,8 @@ const handleWebhook = async ({ rawBody, signature, eventIdHeader }) => {
 };
 
 module.exports = {
+  parseLitres,
+  amountForLitres,
   getOptions,
   createOrder,
   verifyPurchase,

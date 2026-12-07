@@ -28,7 +28,8 @@ const logIntegrationWarnings = () => {
     freeAllowanceLitres: config.entitlement.freeAllowanceLitres,
     period: config.entitlement.period,
     timezone: config.entitlement.timezone,
-    packs: config.entitlement.waterPacks.length,
+    pricePerLitrePaise: config.entitlement.waterPurchase.pricePerLitrePaise,
+    purchaseLitres: `${config.entitlement.waterPurchase.minLitres}-${config.entitlement.waterPurchase.maxLitres} (step ${config.entitlement.waterPurchase.litreStep})`,
   });
 };
 

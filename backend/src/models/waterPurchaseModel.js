@@ -1,16 +1,19 @@
 const { query } = require('../config/db');
 
 const COLUMNS =
-  'id, user_id, pack_id, litres, amount_paise, currency, razorpay_order_id, razorpay_payment_id, status, signature_verified, credit_source, paid_at, created_at, updated_at';
+  'id, user_id, pack_id, litres, amount_paise, price_per_litre_paise, currency, razorpay_order_id, razorpay_payment_id, status, signature_verified, credit_source, paid_at, created_at, updated_at';
 
 const runner = (client) => (client ? client.query.bind(client) : query);
 
-const createPurchase = async ({ userId, packId, litres, amountPaise, currency, orderId }, { client } = {}) => {
+const createPurchase = async (
+  { userId, packId, litres, amountPaise, pricePerLitrePaise = null, currency, orderId },
+  { client } = {},
+) => {
   const result = await runner(client)(
-    `INSERT INTO water_purchases (user_id, pack_id, litres, amount_paise, currency, razorpay_order_id)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO water_purchases (user_id, pack_id, litres, amount_paise, price_per_litre_paise, currency, razorpay_order_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      RETURNING ${COLUMNS}`,
-    [userId, packId, litres, amountPaise, currency, orderId],
+    [userId, packId, litres, amountPaise, pricePerLitrePaise, currency, orderId],
   );
   return result.rows[0];
 };

@@ -8,8 +8,8 @@ const crypto = require('crypto');
 process.env.FREE_ALLOWANCE_LITRES = '2';
 process.env.ALLOWANCE_PERIOD = 'daily';
 process.env.ALLOWANCE_TIMEZONE = 'Asia/Kolkata';
-// Test-only pack. Real prices are not decided and must come from WATER_PACKS.
-process.env.WATER_PACKS = JSON.stringify([{ id: 'pack_test', litres: 5, pricePaise: 1000, label: 'Test 5 L' }]);
+// Owner-decided price: INR 2 per litre (200 paise), whole litres, 1-500 L.
+process.env.WATER_PRICE_PER_LITRE_PAISE = '200';
 process.env.RAZORPAY_KEY_ID = 'rzp_test_flowtest';
 process.env.RAZORPAY_KEY_SECRET = 'flow-test-key-secret';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'flow-test-webhook-secret';
@@ -146,17 +146,17 @@ describe('2-litre free allowance, purchase and pump authorization', () => {
     expect(dashboard.body.data.device.pumpStatus).toBe('restricted');
   });
 
-  test('purchase options come from configuration', async () => {
+  test('purchase options come from configuration (INR 2 per litre)', async () => {
     const response = await auth(request(app).get('/api/water-purchases/options')).expect(200);
     expect(response.body.data).toMatchObject({
       purchasesEnabled: true,
-      packs: [{ id: 'pack_test', litres: 5, pricePaise: 1000 }],
+      pricing: { pricePerLitrePaise: 200, pricePerLitre: 2, minLitres: 1, maxLitres: 500, litreStep: 1 },
     });
   });
 
-  test('order creation ignores any client-supplied price', async () => {
+  test('order amount is litres x INR 2 and ignores any client-supplied price', async () => {
     const response = await auth(request(app).post('/api/water-purchases/orders'))
-      .send({ pack_id: 'pack_test', amount: 1, pricePaise: 100, litres: 999 })
+      .send({ litres: 5, amount: 1, pricePaise: 1, price: 0.01 })
       .expect(201);
 
     orderId = response.body.data.orderId;
@@ -165,9 +165,31 @@ describe('2-litre free allowance, purchase and pump authorization', () => {
     expect((await entitlement()).purchasedLitres).toBe(0);
   });
 
-  test('an unknown pack is rejected', async () => {
-    await auth(request(app).post('/api/water-purchases/orders')).send({ pack_id: 'pack_free' }).expect(400);
+  test.each([
+    ['empty', ''],
+    ['missing', undefined],
+    ['zero', 0],
+    ['negative', -5],
+    ['letters', '5abc'],
+    ['exponent', '1e3'],
+    ['too large', 501],
+    ['decimal not allowed by the 1 L step', 2.5],
+  ])('rejects %s litres', async (_label, litres) => {
+    const before = (razorpayConfig.client.orders.create.mock.calls || []).length;
+    const body = litres === undefined ? {} : { litres };
+    const response = await auth(request(app).post('/api/water-purchases/orders')).send(body);
+    expect([400, 422]).toContain(response.status);
+    expect(razorpayConfig.client.orders.create.mock.calls.length).toBe(before);
   });
+
+  test.each([[1, 200], [2, 400], [10, 2000], [20, 4000], [500, 100000]])(
+    'charges %s L at %s paise',
+    async (litres, paise) => {
+      const response = await auth(request(app).post('/api/water-purchases/orders')).send({ litres }).expect(201);
+      expect(response.body.data).toMatchObject({ litres, amountPaise: paise, pricePerLitrePaise: 200 });
+      expect(response.body.data.purchase).toMatchObject({ status: 'created', pricePerLitrePaise: 200 });
+    },
+  );
 
   test('a webhook with a bad signature credits nothing', async () => {
     const body = capturedEvent({ orderId, paymentId: 'pay_flow_1', amount: 1000 });
@@ -264,8 +286,9 @@ describe('2-litre free allowance, purchase and pump authorization', () => {
 
   test('purchase history lists the credited purchase', async () => {
     const response = await auth(request(app).get('/api/water-purchases')).expect(200);
-    expect(response.body.data.purchases).toEqual([
-      expect.objectContaining({ status: 'paid', litres: 5, amountPaise: 1000, creditSource: 'webhook' }),
+    const paid = response.body.data.purchases.filter((purchase) => purchase.status === 'paid');
+    expect(paid).toEqual([
+      expect.objectContaining({ litres: 5, amountPaise: 1000, pricePerLitrePaise: 200, creditSource: 'webhook' }),
     ]);
   });
 
@@ -288,7 +311,7 @@ describe('2-litre free allowance, purchase and pump authorization', () => {
 describe('Checkout verify path (the only credit path when no webhook secret is set)', () => {
   const newOrder = async () => {
     const response = await auth(request(app).post('/api/water-purchases/orders'))
-      .send({ pack_id: 'pack_test' })
+      .send({ litres: 5 })
       .expect(201);
     return response.body.data.orderId;
   };

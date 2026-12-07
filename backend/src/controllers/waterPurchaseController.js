@@ -10,7 +10,7 @@ const getOptions = asyncHandler(async (req, res) => {
 const createOrder = asyncHandler(async (req, res) => {
   const result = await waterPurchaseService.createOrder({
     userId: req.user.id,
-    packId: req.body.pack_id || req.body.packId,
+    litres: req.body.litres,
   });
   return sendSuccess(res, { status: 201, message: 'Razorpay order created.', data: result });
 });

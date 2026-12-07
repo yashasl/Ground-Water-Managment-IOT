@@ -69,53 +69,41 @@ const parseTrackingStart = (value) => {
   return parsed.toISOString();
 };
 
-// Additional-water packs are supplied by the project owner. No tariff is
-// built in: when WATER_PACKS is blank, purchases are disabled.
-const parseWaterPacks = (value) => {
-  const raw = trim(value || '');
-  if (!raw) {
-    return [];
+// Additional-water pricing (owner decision 2026-12-07: INR 2 per litre, any
+// quantity). The browser sends litres only; the backend computes the amount.
+const parsePositiveInteger = (name, value, fallback) => {
+  if (value === undefined || String(value).trim() === '') {
+    return fallback;
+  }
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative whole number.`);
+  }
+  return parsed;
+};
+
+const parseWaterPurchase = (env) => {
+  const pricePerLitrePaise = parsePositiveInteger('WATER_PRICE_PER_LITRE_PAISE', env.WATER_PRICE_PER_LITRE_PAISE, 200);
+  const minLitres = parseNonNegative('WATER_PURCHASE_MIN_LITRES', env.WATER_PURCHASE_MIN_LITRES, 1);
+  const maxLitres = parseNonNegative('WATER_PURCHASE_MAX_LITRES', env.WATER_PURCHASE_MAX_LITRES, 500);
+  const litreStep = parseNonNegative('WATER_PURCHASE_LITRE_STEP', env.WATER_PURCHASE_LITRE_STEP, 1);
+
+  if (litreStep <= 0) {
+    throw new Error('WATER_PURCHASE_LITRE_STEP must be greater than 0 (for example 1 or 0.5).');
+  }
+  if (minLitres <= 0 || maxLitres < minLitres) {
+    throw new Error('WATER_PURCHASE_MIN_LITRES must be > 0 and not above WATER_PURCHASE_MAX_LITRES.');
+  }
+  // Razorpay's minimum order is 100 paise (INR 1).
+  if (pricePerLitrePaise > 0 && Math.round(minLitres * pricePerLitrePaise) < 100) {
+    throw new Error('WATER_PURCHASE_MIN_LITRES x WATER_PRICE_PER_LITRE_PAISE must be at least 100 paise (Razorpay minimum).');
+  }
+  if (trim(env.WATER_PACKS || '')) {
+    // eslint-disable-next-line no-console
+    console.warn('WATER_PACKS is no longer used; purchases are priced per litre (WATER_PRICE_PER_LITRE_PAISE).');
   }
 
-  let packs;
-  try {
-    packs = JSON.parse(raw);
-  } catch {
-    throw new Error('WATER_PACKS must be a JSON array, for example [{"id":"pack_5l","litres":5,"pricePaise":1000}].');
-  }
-
-  if (!Array.isArray(packs)) {
-    throw new Error('WATER_PACKS must be a JSON array.');
-  }
-
-  const ids = new Set();
-  return packs.map((pack, index) => {
-    const id = typeof pack?.id === 'string' ? pack.id.trim() : '';
-    const litres = Number(pack?.litres);
-    const pricePaise = Number(pack?.pricePaise);
-
-    if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) {
-      throw new Error(`WATER_PACKS[${index}].id must be 1-32 letters, digits, "_" or "-".`);
-    }
-    if (ids.has(id)) {
-      throw new Error(`WATER_PACKS contains the duplicate id "${id}".`);
-    }
-    if (!Number.isFinite(litres) || litres <= 0) {
-      throw new Error(`WATER_PACKS[${index}].litres must be a positive number.`);
-    }
-    // Razorpay's minimum order amount is 100 paise (INR 1).
-    if (!Number.isInteger(pricePaise) || pricePaise < 100) {
-      throw new Error(`WATER_PACKS[${index}].pricePaise must be an integer of at least 100.`);
-    }
-
-    ids.add(id);
-    return {
-      id,
-      litres,
-      pricePaise,
-      label: typeof pack.label === 'string' && pack.label.trim() ? pack.label.trim().slice(0, 60) : `${litres} L`,
-    };
-  });
+  return { pricePerLitrePaise, minLitres, maxLitres, litreStep };
 };
 
 const mqttHost = normalizeMqttHost(process.env.MQTT_HOST);
@@ -161,7 +149,7 @@ const config = {
     period: parseAllowancePeriod(process.env.ALLOWANCE_PERIOD),
     timezone: trim(process.env.ALLOWANCE_TIMEZONE) || trim(process.env.CRON_TIMEZONE) || 'Asia/Kolkata',
     trackingStart: parseTrackingStart(process.env.ENTITLEMENT_TRACKING_START),
-    waterPacks: parseWaterPacks(process.env.WATER_PACKS),
+    waterPurchase: parseWaterPurchase(process.env),
     // 0 disables the guard. Readings above this volume are rejected as implausible.
     maxReadingDeltaLitres: parseNonNegative('MAX_READING_DELTA_LITRES', process.env.MAX_READING_DELTA_LITRES, 1000),
   },
@@ -220,11 +208,11 @@ const integrationStatus = {
     webhookConfigured: Boolean(config.razorpay.webhookSecret),
   },
   waterPurchases: {
-    configured: config.entitlement.waterPacks.length > 0,
+    configured: config.entitlement.waterPurchase.pricePerLitrePaise > 0,
     warning:
-      config.entitlement.waterPacks.length > 0
+      config.entitlement.waterPurchase.pricePerLitrePaise > 0
         ? null
-        : 'WATER_PACKS is blank; additional-water purchases are disabled until the project owner sets pack prices.',
+        : 'WATER_PRICE_PER_LITRE_PAISE is 0; additional-water purchases are disabled.',
   },
 };
 
