@@ -51,7 +51,7 @@ const PumpStatus = ({ device }) => {
 
       <p className="pump-note">
         {isRestricted
-          ? 'The backend will reject pump activation while the household has an unpaid penalty.'
+          ? 'Water delivery is stopped. This happens when the water allowance is used up, a penalty is unpaid, an administrator stops the pump, or the meter reports the pump as off.'
           : isAllowed
             ? 'Pump commands are authorised for this household.'
             : isUnlinked

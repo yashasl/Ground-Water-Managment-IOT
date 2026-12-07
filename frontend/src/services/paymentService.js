@@ -5,7 +5,9 @@ import { outstandingPenalty, paymentHistory, paymentSummary } from '../data/mock
 
 const getOutstandingPenalty = async () => {
   const data = await withMockFallback(api.get('/payments/outstanding'), { penalty: outstandingPenalty });
-  const penalty = data?.penalty ?? data;
+  // The API answers { penalty: null } when nothing is due; that must not
+  // fall back to the wrapper object and render a fake zero-rupee penalty.
+  const penalty = data && typeof data === 'object' && 'penalty' in data ? data.penalty : data;
   return penalty ? mapPenalty(penalty) : null;
 };
 

@@ -41,6 +41,8 @@ const PaymentPage = () => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState(null);
   const [waterOptions, setWaterOptions] = useState(null);
+  // The registered phone number lets Razorpay skip its "enter mobile" step.
+  const checkoutContact = String(user?.phone || '').replace(/[^0-9+]/g, '');
   const [buyingPackId, setBuyingPackId] = useState(null);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
@@ -127,6 +129,7 @@ const PaymentPage = () => {
         prefill: {
           name: user?.name || '',
           email: user?.email || '',
+          contact: checkoutContact,
         },
         notes: {
           penaltyId: penalty.id,
@@ -231,7 +234,7 @@ const PaymentPage = () => {
         name: 'Groundwater Management',
         description: `Additional water: ${orderData.pack?.label || pack.label}`,
         order_id: order.id,
-        prefill: { name: user?.name || '', email: user?.email || '' },
+        prefill: { name: user?.name || '', email: user?.email || '', contact: checkoutContact },
         theme: { color: '#1474c4' },
         handler: async (response) => {
           try {
