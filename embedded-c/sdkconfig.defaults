@@ -1,0 +1,21 @@
+# Groundwater Management System - non-secret ESP-IDF defaults.
+# Credentials MUST be supplied through menuconfig and remain in sdkconfig,
+# which is excluded from source control.
+
+# Target and flash layout for a standard ESP32 DevKit with 4 MB flash.
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Application / FreeRTOS.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_FREERTOS_HZ=1000
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_LOG_DEFAULT_LEVEL=3
+
+# MQTT. Buffer/task sizes are set programmatically in mqtt_client.c.
+CONFIG_MQTT_PROTOCOL_311=y
+
+# Reboot and print the panic reason instead of hanging silently.
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y

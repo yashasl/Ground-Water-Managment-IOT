@@ -1,0 +1,841 @@
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:7176
+load:0x40078000,len:15564
+ho 0 tail 12 room 4
+load:0x40080400,len:4
+load:0x40080404,len:3904
+entry 0x40080640
+[0;32mI (31) boot: ESP-IDF v5.3.1 2nd stage bootloader[0m
+[0;32mI (31) boot: compile time Dec  7 2026 10:33:14[0m
+[0;32mI (31) boot: Multicore bootloader[0m
+[0;32mI (35) boot: chip revision: v3.1[0m
+[0;32mI (39) boot.esp32: SPI Speed      : 40MHz[0m
+[0;32mI (44) boot.esp32: SPI Mode       : DIO[0m
+[0;32mI (48) boot.esp32: SPI Flash Size : 4MB[0m
+[0;32mI (53) boot: Enabling RNG early entropy source...[0m
+[0;32mI (58) boot: Partition Table:[0m
+[0;32mI (62) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (69) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (77) boot:  1 phy_init         RF data          01 01 0000f000 00001000[0m
+[0;32mI (84) boot:  2 factory          factory app      00 00 00010000 00177000[0m
+[0;32mI (92) boot: End of partition table[0m
+[0;32mI (96) esp_image: segment 0: paddr=00010020 vaddr=3f400020 size=27b88h (162696) map[0m
+[0;32mI (160) esp_image: segment 1: paddr=00037bb0 vaddr=3ffb0000 size=03f58h ( 16216) load[0m
+[0;32mI (166) esp_image: segment 2: paddr=0003bb10 vaddr=40080000 size=04508h ( 17672) load[0m
+[0;32mI (173) esp_image: segment 3: paddr=00040020 vaddr=400d0020 size=a820ch (688652) map[0m
+[0;32mI (410) esp_image: segment 4: paddr=000e8234 vaddr=40084508 size=13170h ( 78192) load[0m
+[0;32mI (453) boot: Loaded app from partition at offset 0x10000[0m
+[0;32mI (453) boot: Disabling RNG early entropy source...[0m
+[0;32mI (465) cpu_start: Multicore app[0m
+[0;32mI (473) cpu_start: Pro cpu start user code[0m
+[0;32mI (473) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (473) app_init: Application information:[0m
+[0;32mI (476) app_init: Project name:     groundwater_management_system[0m
+[0;32mI (483) app_init: App version:      1979a39-dirty[0m
+[0;32mI (488) app_init: Compile time:     Dec  7 2026 10:33:05[0m
+[0;32mI (494) app_init: ELF file SHA256:  073e3b7f8...[0m
+[0;32mI (500) app_init: ESP-IDF:          v5.3.1[0m
+[0;32mI (505) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (509) efuse_init: Max chip rev:     v3.99 [0m
+[0;32mI (514) efuse_init: Chip rev:         v3.1[0m
+[0;32mI (519) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (526) heap_init: At 3FFAE6E0 len 00001920 (6 KiB): DRAM[0m
+[0;32mI (532) heap_init: At 3FFB92D0 len 00026D30 (155 KiB): DRAM[0m
+[0;32mI (539) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM[0m
+[0;32mI (545) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM[0m
+[0;32mI (551) heap_init: At 40097678 len 00008988 (34 KiB): IRAM[0m
+[0;32mI (559) spi_flash: detected chip: generic[0m
+[0;32mI (562) spi_flash: flash io: dio[0m
+[0;32mI (567) main_task: Started on CPU0[0m
+[0;32mI (571) main_task: Calling app_main()[0m
+[0;32mI (574) gw_main: Groundwater Management System firmware 1.0.0 booting[0m
+[0;32mI (581) gw_main: Device=GW001, relay GPIO=26 (active LOW), flow GPIO=27, calibration=450 pulses/L[0m
+[0;32mI (591) gw_main: Pump default state: OFF. Backend authorization is required.[0m
+[0;32mI (599) gpio: GPIO[26]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (608) relay: Relay initialized OFF: GPIO=26, active level=LOW[0m
+[0;32mI (625) gpio: GPIO[2]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (626) gpio: GPIO[19]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (635) led: LEDs initialized: green=GPIO2 red=GPIO19[0m
+[0;32mI (641) led: Status indication changed to 4[0m
+[0;32mI (646) gpio: GPIO[27]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:1 [0m
+[0;32mI (656) flow_sensor: Flow sensor initialized: GPIO=27, calibration=450 pulses/L, plausible max=60.0 L/min[0m
+[0;32mI (666) water_usage: Restored total consumption: 22.091 L[0m
+[0;32mI (671) water_usage: Water usage initialized: 22.091 L restored[0m
+[0;32mI (682) wifi:wifi driver task: 3ffc282c, prio:23, stack:6656, core=0[0m
+[0;32mI (689) wifi:wifi firmware version: ccaebfa[0m
+[0;32mI (690) wifi:wifi certification version: v7.0[0m
+[0;32mI (692) wifi:config NVS flash: enabled[0m
+[0;32mI (695) wifi:config nano formating: disabled[0m
+[0;32mI (700) wifi:Init data frame dynamic rx buffer num: 32[0m
+[0;32mI (704) wifi:Init static rx mgmt buffer num: 5[0m
+[0;32mI (708) wifi:Init management short buffer num: 32[0m
+[0;32mI (713) wifi:Init dynamic tx buffer num: 32[0m
+[0;32mI (717) wifi:Init static rx buffer size: 1600[0m
+[0;32mI (721) wifi:Init static rx buffer num: 10[0m
+[0;32mI (725) wifi:Init dynamic rx buffer num: 32[0m
+[0;32mI (730) wifi_init: rx ba win: 6[0m
+[0;32mI (732) wifi_init: accept mbox: 6[0m
+[0;32mI (736) wifi_init: tcpip mbox: 32[0m
+[0;32mI (740) wifi_init: udp mbox: 6[0m
+[0;32mI (744) wifi_init: tcp mbox: 6[0m
+[0;32mI (748) wifi_init: tcp tx win: 5760[0m
+[0;32mI (752) wifi_init: tcp rx win: 5760[0m
+[0;32mI (756) wifi_init: tcp mss: 1440[0m
+[0;32mI (760) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (765) wifi_init: WiFi RX IRAM OP enabled[0m
+[0;32mI (771) wifi:Set ps type: 0, coexist: 0[0m
+
+[0;32mI (774) phy_init: phy_version 4830,54550f7,Jun 20 2024,14:22:08[0m
+[0;32mI (863) wifi:mode : sta (30:76:f5:e5:d1:a0)[0m
+[0;32mI (864) wifi:enable tsf[0m
+[0;32mI (866) wifi: Wi-Fi manager initialized (credentials configured: yes)[0m
+[0;32mI (868) wifi: Wi-Fi station started[0m
+[0;32mI (874) mqtt: MQTT configured: host=broker.hivemq.com port=1883 device=GW001 topics=groundwater/GW001/command | groundwater/GW001/telemetry[0m
+[0;32mI (880) wifi:new:<1,0>, old:<1,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0[0m
+[0;32mI (891) wifi:state: init -> auth (0xb0)[0m
+[0;32mI (1643) gw_main: Application loop started[0m
+[0;32mI (2285) wifi:state: auth -> assoc (0x0)[0m
+[0;32mI (2297) wifi:state: assoc -> run (0x10)[0m
+[0;32mI (2317) wifi:connected with Realms 12+, aid = 15, channel 1, BW20, bssid = ae:ff:fd:dd:45:11[0m
+[0;32mI (2318) wifi:security: WPA3-SAE, phy: bgn, rssi: -56[0m
+[0;32mI (2320) wifi:pm start, type: 0[0m
+
+[0;32mI (2323) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us[0m
+[0;32mI (2358) wifi:<ba-add>idx:0 (ifx:0, ae:ff:fd:dd:45:11), tid:0, ssn:4, winSize:64[0m
+[0;32mI (2386) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us[0m
+[0;32mI (2387) wifi:AP's beacon interval = 102400 us, DTIM period = 2[0m
+[0;32mI (3335) esp_netif_handlers: sta ip: 10.52.43.241, mask: 255.255.255.0, gw: 10.52.43.61[0m
+[0;32mI (3336) wifi: Wi-Fi connected, IP=10.52.43.241[0m
+[0;32mI (3380) mqtt: MQTT client started[0m
+[0;32mI (3381) gw_main: Wi-Fi connected[0m
+[0;32mI (7681) mqtt: MQTT connected; subscribed to command topic (msg_id=46953)[0m
+[0;32mI (7683) gw_main: MQTT connected[0m
+[0;32mI (7686) gw_main: Status published: waiting_authorization[0m
+[0;32mI (7854) mqtt: Command subscription acknowledged (msg_id=46953)[0m
+����������������������������������������������������������������[0;32mI (67716) gw_main: Status published: waiting_authorization[0m
+[0;32mI (127727) gw_main: Status published: waiting_authorization[0m
+[0;32mI (187754) gw_main: Status published: waiting_authorization[0m
+[0;32mI (232762) gw_main: Telemetry queued: delta=0.011 L total=22.102 L rate=0.13 L/min[0m
+[0;32mI (247773) gw_main: Status published: waiting_authorization[0m
+[0;32mI (247779) gw_main: Telemetry queued: delta=0.102 L total=22.204 L rate=0.00 L/min[0m
+[0;32mI (307823) gw_main: Status published: waiting_authorization[0m
+[0;32mI (367840) gw_main: Status published: waiting_authorization[0m
+����������������������������������������������������������������0;32mI (427846) gw_main: Status published: waiting_authorization[0m
+[0;32mI (487862) gw_main: Status published: waiting_authorization[0m
+[0;32mI (547885) gw_main: Status published: waiting_authorization[0m
+[0;32mI (607905) gw_main: Status published: waiting_authorization[0m
+[0;32mI (667922) gw_main: Status published: waiting_authorization[0m
+[0;33mW (725936) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (727980) gw_main: Status published: waiting_authorization[0m
+[0;32mI (788009) gw_main: Status published: waiting_authorization[0m
+[0;32mI (848027) gw_main: Status published: waiting_authorization[0m
+[0;32mI (908058) gw_main: Status published: waiting_authorization[0m
+[0;32mI (968063) gw_main: Status published: waiting_authorization[0m
+����������������������������������������������������������������[0;32mI (1028068) gw_main: Status published: waiting_authorization[0m
+[0;32mI (1088081) gw_main: Status published: waiting_authorization[0m
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:7176
+load:0x40078000,len:15564
+ho 0 tail 12 room 4
+load:0x40080400,len:4
+load:0x40080404,len:3904
+entry 0x40080640
+� Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:7176
+load:0x40078000,len:15564
+ho 0 tail 12 room 4
+load:0x40080400,len:4
+load:0x40080404,len:3904
+entry 0x40080640
+[0;32mI (31) boot: ESP-IDF v5.3.1 2nd stage bootloader[0m
+[0;32mI (31) boot: compile time Dec  7 2026 10:33:14[0m
+[0;32mI (31) boot: Multicore bootloader[0m
+[0;32mI (35) boot: chip revision: v3.1[0m
+[0;32mI (39) boot.esp32: SPI Speed      : 40MHz[0m
+[0;32mI (44) boot.esp32: SPI Mode       : DIO[0m
+[0;32mI (48) boot.esp32: SPI Flash Size : 4MB[0m
+[0;32mI (53) boot: Enabling RNG early entropy source...[0m
+[0;32mI (58) boot: Partition Table:[0m
+[0;32mI (62) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (69) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (77) boot:  1 phy_init         RF data          01 01 0000f000 00001000[0m
+[0;32mI (84) boot:  2 factory          factory app      00 00 00010000 00177000[0m
+[0;32mI (92) boot: End of partition table[0m
+[0;32mI (96) esp_image: segment 0: paddr=00010020 vaddr=3f400020 size=27b88h (162696) map[0m
+[0;32mI (160) esp_image: segment 1: paddr=00037bb0 vaddr=3ffb0000 size=03f58h ( 16216) load[0m
+[0;32mI (166) esp_image: segment 2: paddr=0003bb10 vaddr=40080000 size=04508h ( 17672) load[0m
+[0;32mI (173) esp_image: segment 3: paddr=00040020 vaddr=400d0020 size=a820ch (688652) map[0m
+[0;32mI (410) esp_image: segment 4: paddr=000e8234 vaddr=40084508 size=13170h ( 78192) load[0m
+[0;32mI (453) boot: Loaded app from partition at offset 0x10000[0m
+[0;32mI (453) boot: Disabling RNG early entropy source...[0m
+[0;32mI (465) cpu_start: Multicore app[0m
+[0;32mI (473) cpu_start: Pro cpu start user code[0m
+[0;32mI (473) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (473) app_init: Application information:[0m
+[0;32mI (476) app_init: Project name:     groundwater_management_system[0m
+[0;32mI (483) app_init: App version:      1979a39-dirty[0m
+[0;32mI (488) app_init: Compile time:     Dec  7 2026 10:33:05[0m
+[0;32mI (494) app_init: ELF file SHA256:  073e3b7f8...[0m
+[0;32mI (500) app_init: ESP-IDF:          v5.3.1[0m
+[0;32mI (505) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (509) efuse_init: Max chip rev:     v3.99 [0m
+[0;32mI (514) efuse_init: Chip rev:         v3.1[0m
+[0;32mI (519) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (526) heap_init: At 3FFAE6E0 len 00001920 (6 KiB): DRAM[0m
+[0;32mI (532) heap_init: At 3FFB92D0 len 00026D30 (155 KiB): DRAM[0m
+[0;32mI (539) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM[0m
+[0;32mI (545) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM[0m
+[0;32mI (551) heap_init: At 40097678 len 00008988 (34 KiB): IRAM[0m
+[0;32mI (559) spi_flash: detected chip: generic[0m
+[0;32mI (562) spi_flash: flash io: dio[0m
+[0;32mI (567) main_task: Started on CPU0[0m
+[0;32mI (571) main_task: Calling app_main()[0m
+[0;32mI (574) gw_main: Groundwater Management System firmware 1.0.0 booting[0m
+[0;32mI (581) gw_main: Device=GW001, relay GPIO=26 (active LOW), flow GPIO=27, calibration=450 pulses/L[0m
+[0;32mI (591) gw_main: Pump default state: OFF. Backend authorization is required.[0m
+[0;32mI (599) gpio: GPIO[26]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (608) relay: Relay initialized OFF: GPIO=26, active level=LOW[0m
+[0;32mI (625) gpio: GPIO[2]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (626) gpio: GPIO[19]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (635) led: LEDs initialized: green=GPIO2 red=GPIO19[0m
+[0;32mI (641) led: Status indication changed to 4[0m
+[0;32mI (646) gpio: GPIO[27]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:1 [0m
+[0;32mI (656) flow_sensor: Flow sensor initialized: GPIO=27, calibration=450 pulses/L, plausible max=60.0 L/min[0m
+[0;32mI (666) water_usage: Restored total consumption: 22.213 L[0m
+[0;32mI (671) water_usage: Water usage initialized: 22.213 L restored[0m
+[0;32mI (682) wifi:wifi driver task: 3ffc27a8, prio:23, stack:6656, core=0[0m
+[0;32mI (689) wifi:wifi firmware version: ccaebfa[0m
+[0;32mI (690) wifi:wifi certification version: v7.0[0m
+[0;32mI (692) wifi:config NVS flash: enabled[0m
+[0;32mI (695) wifi:config nano formating: disabled[0m
+[0;32mI (700) wifi:Init data frame dynamic rx buffer num: 32[0m
+[0;32mI (704) wifi:Init static rx mgmt buffer num: 5[0m
+[0;32mI (708) wifi:Init management short buffer num: 32[0m
+[0;32mI (713) wifi:Init dynamic tx buffer num: 32[0m
+[0;32mI (717) wifi:Init static rx buffer size: 1600[0m
+[0;32mI (721) wifi:Init static rx buffer num: 10[0m
+[0;32mI (725) wifi:Init dynamic rx buffer num: 32[0m
+[0;32mI (730) wifi_init: rx ba win: 6[0m
+[0;32mI (732) wifi_init: accept mbox: 6[0m
+[0;32mI (736) wifi_init: tcpip mbox: 32[0m
+[0;32mI (740) wifi_init: udp mbox: 6[0m
+[0;32mI (744) wifi_init: tcp mbox: 6[0m
+[0;32mI (748) wifi_init: tcp tx win: 5760[0m
+[0;32mI (752) wifi_init: tcp rx win: 5760[0m
+[0;32mI (756) wifi_init: tcp mss: 1440[0m
+[0;32mI (760) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (764) wifi_init: WiFi RX IRAM OP enabled[0m
+[0;32mI (771) wifi:Set ps type: 0, coexist: 0[0m
+
+[0;32mI (774) phy_init: phy_version 4830,54550f7,Jun 20 2024,14:22:08[0m
+[0;32mI (863) wifi:mode : sta (30:76:f5:e5:d1:a0)[0m
+[0;32mI (864) wifi:enable tsf[0m
+[0;32mI (867) wifi: Wi-Fi manager initialized (credentials configured: yes)[0m
+[0;32mI (868) wifi: Wi-Fi station started[0m
+[0;32mI (875) mqtt: MQTT configured: host=broker.hivemq.com port=1883 device=GW001 topics=groundwater/GW001/command | groundwater/GW001/telemetry[0m
+[0;32mI (880) wifi:ne�ets Jul 29 2019 12:21:46[0m
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:7176
+load:0x40078000,len:15564
+ho 0 tail 12 room 4
+load:0x40080400,len:4
+load:0x40080404,len:3904
+entry 0x40080640
+[0;32mI (31) boot: ESP-IDF v5.3.1 2nd stage bootloader[0m
+[0;32mI (31) boot: compile time Dec  7 2026 10:33:14[0m
+[0;32mI (31) boot: Multicore boo�ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:7176
+load:0x40078000,len:15564
+ho 0 tail 12 room 4
+load:0x40080400,len:4
+load:0x40080404,len:3904
+entry 0x40080640
+[0;32mI (31) boot: ESP-IDF v5.3.1 2nd stage bootloader[0m
+[0;32mI (31) boot: compile time Dec  7 2026 10:33:14[0m
+[0;32mI (31) boot: Multicore bootloader[0m
+[0;32mI (35) boot: chip revision: v3.1[0m
+[0;32mI (39) boot.esp32: SPI Speed      : 40MHz[0m
+[0;32mI (44) boot.esp32: SPI Mode       : DIO[0m
+[0;32mI (48) boot.esp32: SPI Flash Size : 4MB[0m
+[0;32mI (53) boot: Enabling RNG early entropy source...[0m
+[0;32mI (58) boot: Partition Table:[0m
+[0;32mI (62) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (69) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (77) boot:  1 phy_init         RF data          01 01 0000f000 00001000[0m
+[0;32mI (84) boot:  2 factory          factory app      00 00 00010000 00177000[0m
+[0;32mI (92) boot: End of partition table[0m
+[0;32mI (96) esp_image: segment 0: paddr=00010020 vaddr=3f400020 size=27b88h (162696) map[0m
+[0;32mI (160) esp_image: segment 1: paddr=00037bb0 vaddr=3ffb0000 size=03f58h ( 16216) load[0m
+[0;32mI (166) esp_image: segment 2: paddr=0003bb10 vaddr=40080000 size=04508h ( 17672) load[0m
+[0;32mI (173) esp_image: segment 3: paddr=00040020 vaddr=400d0020 size=a820ch (688652) map[0m
+[0;32mI (410) esp_image: segment 4: paddr=000e8234 vaddr=40084508 size=13170h ( 78192) load[0m
+[0;32mI (453) boot: Loaded app from partition at offset 0x10000[0m
+[0;32mI (453) boot: Disabling RNG early entropy source...[0m
+[0;32mI (465) cpu_start: Multicore app[0m
+[0;32mI (473) cpu_start: Pro cpu start user code[0m
+[0;32mI (473) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (473) app_init: Application information:[0m
+[0;32mI (476) app_init: Project name:     groundwater_management_system[0m
+[0;32mI (483) app_init: App version:      1979a39-dirty[0m
+[0;32mI (488) app_init: Compile time:     Dec  7 2026 10:33:05[0m
+[0;32mI (494) app_init: ELF file SHA256:  073e3b7f8...[0m
+[0;32mI (500) app_init: ESP-IDF:          v5.3.1[0m
+[0;32mI (505) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (509) efuse_init: Max chip rev:     v3.99 [0m
+[0;32mI (514) efuse_init: Chip rev:         v3.1[0m
+[0;32mI (519) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (526) heap_init: At 3FFAE6E0 len 00001920 (6 KiB): DRAM[0m
+[0;32mI (532) heap_init: At 3FFB92D0 len 00026D30 (155 KiB): DRAM[0m
+[0;32mI (539) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM[0m
+[0;32mI (545) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM[0m
+[0;32mI (551) heap_init: At 40097678 len 00008988 (34 KiB): IRAM[0m
+[0;32mI (559) spi_flash: detected chip: generic[0m
+[0;32mI (562) spi_flash: flash io: dio[0m
+[0;32mI (567) main_task: Started on CPU0[0m
+[0;32mI (571) main_task: Calling app_main()[0m
+[0;32mI (574) gw_main: Groundwater Management System firmware 1.0.0 booting[0m
+[0;32mI (581) gw_main: Device=GW001, relay GPIO=26 (active LOW), flow GPIO=27, calibration=450 pulses/L[0m
+[0;32mI (591) gw_main: Pump default state: OFF. Backend authorization is required.[0m
+[0;32mI (599) gpio: GPIO[26]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (608) relay: Relay initialized OFF: GPIO=26, active level=LOW[0m
+[0;32mI (625) gpio: GPIO[2]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (626) gpio: GPIO[19]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (635) led: LEDs initialized: green=GPIO2 red=GPIO19[0m
+[0;32mI (641) led: Status indication changed to 4[0m
+[0;32mI (646) gpio: GPIO[27]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:1 [0m
+[0;32mI (656) flow_sensor: Flow sensor initialized: GPIO=27, calibration=450 pulses/L, plausible max=60.0 L/min[0m
+[0;32mI (666) water_usage: Restored total consumption: 22.213 L[0m
+[0;32mI (671) water_usage: Water usage initialized: 22.213 L restored[0m
+[0;32mI (682) wifi:wifi driver task: 3ffc27a8, prio:23, stack:6656, core=0[0m
+[0;32mI (689) wifi:wifi firmware version: ccaebfa[0m
+[0;32mI (690) wifi:wifi certification version: v7.0[0m
+[0;32mI (692) wifi:config NVS flash: enabled[0m
+[0;32mI (695) wifi:config nano formating: disabled[0m
+[0;32mI (700) wifi:Init data frame dynamic rx buffer num: 32[0m
+[0;32mI (704) wifi:Init static rx mgmt buffer num: 5[0m
+[0;32mI (708) wifi:Init management short buffer num: 32[0m
+[0;32mI (713) wifi:Init dynamic tx buffer num: 32[0m
+[0;32mI (717) wifi:Init static rx buffer size: 1600[0m
+[0;32mI (721) wifi:Init static rx buffer num: 10[0m
+[0;32mI (725) wifi:Init dynamic rx buffer num: 32[0m
+[0;32mI (730) wifi_init: rx ba win: 6[0m
+[0;32mI (732) wifi_init: accept mbox: 6[0m
+[0;32mI (736) wifi_init: tcpip mbox: 32[0m
+[0;32mI (740) wifi_init: udp mbox: 6[0m
+[0;32mI (744) wifi_init: tcp mbox: 6[0m
+[0;32mI (748) wifi_init: tcp tx win: 5760[0m
+[0;32mI (752) wifi_init: tcp rx win: 5760[0m
+[0;32mI (756) wifi_init: tcp mss: 1440[0m
+[0;32mI (760) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (764) wifi_init: WiFi RX IRAM OP enabled[0m
+[0;32mI (771) wifi:Set ps type: 0, coexist: 0[0m
+
+[0;32mI (774) phy_init: phy_version 4830,54550f7,Jun 20 2024,14:22:08[0m
+[0;32mI (863) wifi:mode : sta (30:76:f5:e5:d1:a0)[0m
+[0;32mI (864) wifi:enable tsf[0m
+[0;32mI (866) wifi: Wi-Fi manager initialized (credentials configured: yes)[0m
+[0;32mI (867) wifi: Wi-Fi station started[0m
+[0;32mI (874) mqtt: MQTT configured: host=broker.hivemq.com port=1883 device=GW001 topics=groundwater/GW001/command | groundwater/GW001/telemetry[0m
+[0;32mI (880) wifi:new:<1,0>, old:<1,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0[0m
+[0;32mI (890) wifi:state: init -> auth (0xb0)[0m
+[0;32mI (1633) gw_main: Application loop started[0m
+[0;32mI (2145) wifi:state: auth -> assoc (0x0)[0m
+[0;32mI (2159) wifi:state: assoc -> run (0x10)[0m
+[0;32mI (2179) wifi:connected with Realms 12+, aid = 16, channel 1, BW20, bssid = ae:ff:fd:dd:45:11[0m
+[0;32mI (2180) wifi:security: WPA3-SAE, phy: bgn, rssi: -68[0m
+[0;32mI (2182) wifi:pm start, type: 0[0m
+
+[0;32mI (2185) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us[0m
+[0;32mI (2213) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us[0m
+[0;32mI (2214) wifi:AP's beacon interval = 102400 us, DTIM period = 2[0m
+[0;32mI (2221) wifi:<ba-add>idx:0 (ifx:0, ae:ff:fd:dd:45:11), tid:0, ssn:4, winSize:64[0m
+[0;32mI (3196) esp_netif_handlers: sta ip: 10.52.43.241, mask: 255.255.255.0, gw: 10.52.43.61[0m
+[0;32mI (3197) wifi: Wi-Fi connected, IP=10.52.43.241[0m
+[0;32mI (3242) mqtt: MQTT client started[0m
+[0;32mI (3243) gw_main: Wi-Fi connected[0m
+[0;32mI (6151) mqtt: MQTT connected; subscribed to command topic (msg_id=6696)[0m
+[0;32mI (6243) gw_main: MQTT connected[0m
+[0;32mI (6247) gw_main: Status published: waiting_authorization[0m
+[0;32mI (6469) mqtt: Command subscription acknowledged (msg_id=6696)[0m
+[0;32mI (36260) gw_main: Telemetry queued: delta=0.647 L total=22.860 L rate=0.00 L/min[0m
+[0;32mI (66290) gw_main: Status published: waiting_authorization[0m
+����������������������������������������������������������������0;32mI (126316) gw_main: Status published: waiting_authorization[0m
+����������������������������������������������������������������[0;32mI (186345) gw_main: Status published: waiting_authorization[0m
+����������������������������������������������������������������[0;32mI (246368) gw_main: Status published: waiting_authorization[0m
+[0;32mI (306390) gw_main: Status published: waiting_authorization[0m
+[0;32mI (353200) wifi:bcn_timeout,ap_probe_send_start[0m
+[0;31mE (362297) mqtt_client: No PING_RESP, disconnected[0m
+[0;33mW (362300) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;32mI (362303) gw_main: MQTT disconnected[0m
+[0;32mI (363676) wifi:bcn_timeout,ap_probe_send_start[0m
+[0;32mI (366179) wifi:ap_probe_send over, resett wifi status to disassoc[0m
+[0;32mI (366180) wifi:state: run -> init (0xc800)[0m
+[0;32mI (366181) wifi:pm stop, total sleep time: 0 us / 363996842 us[0m
+
+[0;32mI (366184) wifi:<ba-del>idx:0, tid:0[0m
+[0;32mI (366188) wifi:new:<1,0>, old:<1,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0[0m
+[0;33mW (366198) wifi: Wi-Fi disconnected (reason=200)[0m
+[0;32mI (366200) wifi: Wi-Fi reconnect attempt scheduled in 1000 ms[0m
+[0;32mI (366207) gw_main: Wi-Fi disconnected[0m
+[0;33mW (369619) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (369619) wifi: Wi-Fi reconnect attempt scheduled in 2000 ms[0m
+[0;33mW (374037) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (374037) wifi: Wi-Fi reconnect attempt scheduled in 4000 ms[0m
+[0;31mE (374302) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (374302) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (374308) mqtt_client: Error transport connect[0m
+[0;31mE (374313) mqtt: MQTT transport/connection error[0m
+[0;31mE (374319) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (374325) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (380455) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (380456) wifi: Wi-Fi reconnect attempt scheduled in 8000 ms[0m
+[0;31mE (386333) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (386333) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (386339) mqtt_client: Error transport connect[0m
+[0;31mE (386344) mqtt: MQTT transport/connection error[0m
+[0;31mE (386349) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (386355) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (390873) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (390874) wifi: Wi-Fi reconnect attempt scheduled in 16000 ms[0m
+[0;31mE (398363) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (398363) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (398369) mqtt_client: Error transport connect[0m
+[0;31mE (398374) mqtt: MQTT transport/connection error[0m
+[0;31mE (398379) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (398385) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (409291) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (409292) wifi: Wi-Fi reconnect attempt scheduled in 32000 ms[0m
+[0;31mE (410392) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (410392) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (410398) mqtt_client: Error transport connect[0m
+[0;31mE (410403) mqtt: MQTT transport/connection error[0m
+[0;31mE (410408) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (410414) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (422422) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (422422) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (422428) mqtt_client: Error transport connect[0m
+[0;31mE (422433) mqtt: MQTT transport/connection error[0m
+[0;31mE (422438) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (422444) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (434451) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (434451) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (434457) mqtt_client: Error transport connect[0m
+[0;31mE (434462) mqtt: MQTT transport/connection error[0m
+[0;31mE (434467) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (434473) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (443710) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (443711) wifi: Wi-Fi reconnect attempt scheduled in 60000 ms[0m
+[0;31mE (446480) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (446480) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (446486) mqtt_client: Error transport connect[0m
+[0;31mE (446491) mqtt: MQTT transport/connection error[0m
+[0;31mE (446496) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (446502) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (458510) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (458510) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (458516) mqtt_client: Error transport connect[0m
+[0;31mE (458521) mqtt: MQTT transport/connection error[0m
+[0;31mE (458526) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (458532) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (470539) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (470539) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (470545) mqtt_client: Error transport connect[0m
+[0;31mE (470550) mqtt: MQTT transport/connection error[0m
+[0;31mE (470555) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (470561) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (482568) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (482568) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (482574) mqtt_client: Error transport connect[0m
+[0;31mE (482579) mqtt: MQTT transport/connection error[0m
+[0;31mE (482584) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (482590) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (494597) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (494597) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (494603) mqtt_client: Error transport connect[0m
+[0;31mE (494608) mqtt: MQTT transport/connection error[0m
+[0;31mE (494613) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (494619) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (506129) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (506129) wifi: Wi-Fi reconnect attempt scheduled in 60000 ms[0m
+[0;31mE (506626) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (506626) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (506632) mqtt_client: Error transport connect[0m
+[0;31mE (506637) mqtt: MQTT transport/connection error[0m
+[0;31mE (506642) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (506648) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (518657) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (518657) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (518663) mqtt_client: Error transport connect[0m
+[0;31mE (518668) mqtt: MQTT transport/connection error[0m
+[0;31mE (518673) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (518679) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (530686) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (530686) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (530692) mqtt_client: Error transport connect[0m
+[0;31mE (530697) mqtt: MQTT transport/connection error[0m
+[0;31mE (530702) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (530708) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (542715) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (542715) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (542721) mqtt_client: Error transport connect[0m
+[0;31mE (542726) mqtt: MQTT transport/connection error[0m
+[0;31mE (542731) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (542737) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (554744) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (554744) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (554750) mqtt_client: Error transport connect[0m
+[0;31mE (554755) mqtt: MQTT transport/connection error[0m
+[0;31mE (554760) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (554766) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (566773) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (566773) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (566779) mqtt_client: Error transport connect[0m
+[0;31mE (566784) mqtt: MQTT transport/connection error[0m
+[0;31mE (566789) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (566795) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (568547) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (568548) wifi: Wi-Fi reconnect attempt scheduled in 60000 ms[0m
+[0;31mE (578804) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (578804) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (578810) mqtt_client: Error transport connect[0m
+[0;31mE (578815) mqtt: MQTT transport/connection error[0m
+[0;31mE (578820) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (578826) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (590833) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (590833) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (590839) mqtt_client: Error transport connect[0m
+[0;31mE (590844) mqtt: MQTT transport/connection error[0m
+[0;31mE (590849) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (590855) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (602862) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (602862) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (602868) mqtt_client: Error transport connect[0m
+[0;31mE (602873) mqtt: MQTT transport/connection error[0m
+[0;31mE (602878) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (602884) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (614891) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (614891) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (614897) mqtt_client: Error transport connect[0m
+[0;31mE (614902) mqtt: MQTT transport/connection error[0m
+[0;31mE (614907) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (614913) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (626920) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (626920) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (626926) mqtt_client: Error transport connect[0m
+[0;31mE (626931) mqtt: MQTT transport/connection error[0m
+[0;31mE (626936) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (626942) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (630965) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (630966) wifi: Wi-Fi reconnect attempt scheduled in 60000 ms[0m
+[0;31mE (638950) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (638950) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (638956) mqtt_client: Error transport connect[0m
+[0;31mE (638961) mqtt: MQTT transport/connection error[0m
+[0;31mE (638966) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (638972) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (650979) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (650979) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (650985) mqtt_client: Error transport connect[0m
+[0;31mE (650990) mqtt: MQTT transport/connection error[0m
+[0;31mE (650995) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (651001) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (663008) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (663008) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (663014) mqtt_client: Error transport connect[0m
+[0;31mE (663019) mqtt: MQTT transport/connection error[0m
+[0;31mE (663024) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (663030) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (675037) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (675037) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (675043) mqtt_client: Error transport connect[0m
+[0;31mE (675048) mqtt: MQTT transport/connection error[0m
+[0;31mE (675053) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (675059) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (687066) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (687066) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (687072) mqtt_client: Error transport connect[0m
+[0;31mE (687077) mqtt: MQTT transport/connection error[0m
+[0;31mE (687082) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (687088) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (693384) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (693385) wifi: Wi-Fi reconnect attempt scheduled in 60000 ms[0m
+[0;31mE (699096) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (699096) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (699102) mqtt_client: Error transport connect[0m
+[0;31mE (699107) mqtt: MQTT transport/connection error[0m
+[0;31mE (699112) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (699118) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (711126) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (711126) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (711132) mqtt_client: Error transport connect[0m
+[0;31mE (711137) mqtt: MQTT transport/connection error[0m
+[0;31mE (711142) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (711148) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (723155) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (723155) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (723161) mqtt_client: Error transport connect[0m
+[0;31mE (723166) mqtt: MQTT transport/connection error[0m
+[0;31mE (723171) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (723177) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (735184) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (735184) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (735190) mqtt_client: Error transport connect[0m
+[0;31mE (735195) mqtt: MQTT transport/connection error[0m
+[0;31mE (735200) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (735206) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (747213) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (747213) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (747219) mqtt_client: Error transport connect[0m
+[0;31mE (747224) mqtt: MQTT transport/connection error[0m
+[0;31mE (747229) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (747235) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (755802) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (755803) wifi: Wi-Fi reconnect attempt scheduled in 60000 ms[0m
+[0;31mE (759242) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (759242) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (759248) mqtt_client: Error transport connect[0m
+[0;31mE (759253) mqtt: MQTT transport/connection error[0m
+[0;31mE (759258) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (759264) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (771272) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (771272) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (771278) mqtt_client: Error transport connect[0m
+[0;31mE (771283) mqtt: MQTT transport/connection error[0m
+[0;31mE (771288) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (771294) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (783301) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (783301) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (783307) mqtt_client: Error transport connect[0m
+[0;31mE (783312) mqtt: MQTT transport/connection error[0m
+[0;31mE (783317) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (783323) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (795330) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (795330) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (795336) mqtt_client: Error transport connect[0m
+[0;31mE (795341) mqtt: MQTT transport/connection error[0m
+[0;31mE (795346) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (795352) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (807359) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (807359) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (807365) mqtt_client: Error transport connect[0m
+[0;31mE (807370) mqtt: MQTT transport/connection error[0m
+[0;31mE (807375) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (807381) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;33mW (818221) wifi: Wi-Fi disconnected (reason=201)[0m
+[0;32mI (818222) wifi: Wi-Fi reconnect attempt scheduled in 60000 ms[0m
+[0;31mE (819388) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (819388) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (819394) mqtt_client: Error transport connect[0m
+[0;31mE (819399) mqtt: MQTT transport/connection error[0m
+[0;31mE (819404) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (819410) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (831418) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (831418) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (831424) mqtt_client: Error transport connect[0m
+[0;31mE (831429) mqtt: MQTT transport/connection error[0m
+[0;31mE (831434) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (831440) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (843447) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (843447) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (843453) mqtt_client: Error transport connect[0m
+[0;31mE (843458) mqtt: MQTT transport/connection error[0m
+[0;31mE (843463) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (843469) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (855476) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (855476) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (855482) mqtt_client: Error transport connect[0m
+[0;31mE (855487) mqtt: MQTT transport/connection error[0m
+[0;31mE (855492) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (855498) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;31mE (867505) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (867505) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (867511) mqtt_client: Error transport connect[0m
+[0;31mE (867516) mqtt: MQTT transport/connection error[0m
+[0;31mE (867521) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (867527) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;32mI (878233) wifi:new:<1,0>, old:<1,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0[0m
+[0;32mI (878234) wifi:state: init -> auth (0xb0)[0m
+[0;32mI (878321) wifi:state: auth -> assoc (0x0)[0m
+[0;32mI (878342) wifi:state: assoc -> run (0x10)[0m
+[0;32mI (878373) wifi:connected with Realms 12+, aid = 17, channel 1, BW20, bssid = ae:ff:fd:dd:45:11[0m
+[0;32mI (878373) wifi:security: WPA3-SAE, phy: bgn, rssi: -61[0m
+[0;32mI (878376) wifi:pm start, type: 0[0m
+
+[0;32mI (878379) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us[0m
+[0;32mI (878453) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us[0m
+[0;32mI (878454) wifi:AP's beacon interval = 102400 us, DTIM period = 2[0m
+[0;32mI (878469) wifi:<ba-add>idx:0 (ifx:0, ae:ff:fd:dd:45:11), tid:0, ssn:4, winSize:64[0m
+[0;32mI (879390) esp_netif_handlers: sta ip: 10.52.43.241, mask: 255.255.255.0, gw: 10.52.43.61[0m
+[0;32mI (879390) wifi: Wi-Fi connected, IP=10.52.43.241[0m
+[0;32mI (879418) gw_main: Wi-Fi connected[0m
+[0;31mE (879534) esp-tls: couldn't get hostname for :broker.hivemq.com: getaddrinfo() returns 202, addrinfo=0x0[0m
+[0;31mE (879534) transport_base: Failed to open a new connection: 32769[0m
+[0;31mE (879540) mqtt_client: Error transport connect[0m
+[0;31mE (879546) mqtt: MQTT transport/connection error[0m
+[0;31mE (879551) mqtt: MQTT error type=1 connect_return_code=0[0m
+[0;33mW (879557) mqtt: MQTT disconnected; pump authorization must be revoked[0m
+[0;32mI (887605) mqtt: MQTT connected; subscribed to command topic (msg_id=4142)[0m
+[0;32mI (887618) gw_main: MQTT connected[0m
+[0;32mI (887622) gw_main: Status published: waiting_authorization[0m
+[0;32mI (887923) mqtt: Command subscription acknowledged (msg_id=4142)[0m
+[0;32mI (923765) mqtt: Validated pump command queued: id=pump_82a10a54-00d4-44d9-a076-4a5a955e259e authorized=false expiry=0 s[0m
+[0;33mW (923840) gw_main: Backend LOCK command id=pump_82a10a54-00d4-44d9-a076-4a5a955e259e; pump OFF until a new authorization arrives[0m
+[0;32mI (923841) led: Status indication changed to 6[0m
+[0;32mI (923850) gw_main: Status published: locked[0m
+[0;33mW (925525) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (925853) mqtt: Validated pump command queued: id=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3 authorized=false expiry=0 s[0m
+[0;33mW (925858) gw_main: Backend LOCK command id=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3; pump OFF until a new authorization arrives[0m
+[0;32mI (925870) gw_main: Status published: locked[0m
+[0;33mW (926506) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (954179) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (955775) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (956000) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (956178) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (961687) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (962805) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (963075) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (963317) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (984257) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (985685) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (985892) gw_main: Status published: locked[0m
+[0;33mW (986006) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (986392) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1009441) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1009797) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1010050) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1010426) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1022709) gw_main: Telemetry queued: delta=0.011 L total=22.871 L rate=0.00 L/min[0m
+[0;33mW (1039590) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1040875) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1041235) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1041536) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1045915) gw_main: Status published: locked[0m
+����������������������������������������������������������������0;33mW (1053518) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1059272) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1059496) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1060077) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1094977) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1096084) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1096415) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1096733) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1105941) gw_main: Status published: locked[0m
+[0;33mW (1106820) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1112639) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1112892) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1113116) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1165955) gw_main: Status published: locked[0m
+[0;33mW (1170498) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1171777) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1172093) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1172406) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+����������������������������������������������������������������[0;33mW (1196741) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1198432) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1198736) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1207896) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+����������������������������������������������������������������0;32mI (1225968) gw_main: Status published: locked[0m
+[0;32mI (1285997) gw_main: Status published: locked[0m
+[0;33mW (1321857) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1323123) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1323333) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1324009) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1346012) gw_main: Status published: locked[0m
+[0;33mW (1346558) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1351924) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1352291) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1352565) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1406022) gw_main: Status published: locked[0m
+[0;33mW (1446325) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1447573) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1447865) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1448185) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1466027) gw_main: Status published: locked[0m
+[0;32mI (1526041) gw_main: Status published: locked[0m
+[0;32mI (1586056) gw_main: Status published: locked[0m
+[0;33mW (1615752) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1617511) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1617822) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1618149) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1636552) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1637825) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1638152) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1638476) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1646100) gw_main: Status published: locked[0m
+����������������������������������������������������������������;32mI (1706155) gw_main: Status published: locked[0m
+����������������������������������������������������������������[0;32mI (1766164) gw_main: Status published: locked[0m
+[0;33mW (1794332) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1795446) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1795772) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1796089) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1817121) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (1818451) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (1818860) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (1819141) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (1826193) gw_main: Status published: locked[0m
+����������������������������������������������������������������0;32mI (1886236) gw_main: Status published: locked[0m
+[0;32mI (1946260) gw_main: Status published: locked[0m
+[0;32mI (2006296) gw_main: Status published: locked[0m
+[0;32mI (2066308) gw_main: Status published: locked[0m
+[0;32mI (2126360) gw_main: Status published: locked[0m
+[0;33mW (2148652) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (2150467) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;33mW (2150712) mqtt: Rejected duplicate commandId=pump_d2afaad8-b097-4260-9d4b-b6df18888fe3[0m
+[0;33mW (2151005) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (2163276) gw_main: Telemetry queued: delta=0.011 L total=22.882 L rate=0.00 L/min[0m
+[0;32mI (2186382) gw_main: Status published: locked[0m
+[0;32mI (2246417) gw_main: Status published: locked[0m
+[0;32mI (2253333) gw_main: Telemetry queued: delta=0.896 L total=23.778 L rate=0.00 L/min[0m
+[0;32mI (2268346) gw_main: Telemetry queued: delta=0.622 L total=24.400 L rate=0.00 L/min[0m
+[0;32mI (2283360) gw_main: Telemetry queued: delta=1.471 L total=25.871 L rate=7.16 L/min[0m
+[0;32mI (2298372) gw_main: Telemetry queued: delta=2.893 L total=28.764 L rate=0.00 L/min[0m
+[0;32mI (2306478) gw_main: Status published: locked[0m
+[0;32mI (2313385) gw_main: Telemetry queued: delta=1.389 L total=30.153 L rate=0.00 L/min[0m
+[0;32mI (2328397) gw_main: Telemetry queued: delta=0.724 L total=30.878 L rate=0.00 L/min[0m
+[0;32mI (2329208) mqtt: Validated pump command queued: id=pump_d3f6ec7d-b548-41af-b691-5452a838052c authorized=false expiry=0 s[0m
+[0;33mW (2329299) gw_main: Backend LOCK command id=pump_d3f6ec7d-b548-41af-b691-5452a838052c; pump OFF until a new authorization arrives[0m
+[0;32mI (2329304) gw_main: Status published: locked[0m
+[0;32mI (2389329) gw_main: Status published: locked[0m
+[0;32mI (2449347) gw_main: Status published: locked[0m
+[0;32mI (2508486) gw_main: Telemetry queued: delta=0.018 L total=30.896 L rate=0.00 L/min[0m
+[0;32mI (2509391) gw_main: Status published: locked[0m
+[0;32mI (2523513) gw_main: Telemetry queued: delta=0.327 L total=31.222 L rate=0.00 L/min[0m
+[0;32mI (2569431) gw_main: Status published: locked[0m
+[0;33mW (2583850) mqtt: Rejected authorization: expiry missing, non-integer or outside [5, 3600] seconds[0m
+[0;32mI (2629442) gw_main: Status published: locked[0m
+[0;32mI (2689451) gw_main: Status published: locked[0m
+[0;32mI (2749473) gw_main: Status published: locked[0m
+����������������������������������������������������������������0;32mI (2809512) gw_main: Status published: locked[0m
+����������������������������������������������������������������0;32mI (2869518) gw_main: Status published: locked[0m
+[0;32mI (2929525) gw_main: Status published: locked[0m
+[0;32mI (2989536) gw_main: Status published: locked[0m
+[0;32mI (3049550) gw_main: Status published: locked[0m
+[0;32mI (3109556) gw_main: Status published: locked[0m
+[0;32mI (3169577) gw_main: Status published: locked[0m
+[0;32mI (3229618) gw_main: Status published: locked[0m
+[0;32mI (3289641) gw_main: Status published: locked[0m
+[0;32mI (3349647) gw_main: Status published: locked[0m
+[0;32mI (3409667) gw_main: Status published: locked[0m
+[0;32mI (3469700) gw_main: Status published: locked[0m

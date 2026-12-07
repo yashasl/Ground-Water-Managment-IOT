@@ -1,0 +1,174 @@
+menu "Groundwater Management System"
+
+    menu "Device identity and MQTT topics"
+
+        config GW_DEVICE_ID
+            string "Device ID"
+            default "GW001"
+            help
+                Identifier of this ESP32 unit. It is used in MQTT topics and
+                must match the device record in the backend.
+
+        config GW_TOPIC_PREFIX
+            string "MQTT topic prefix"
+            default "groundwater"
+            help
+                Root topic prefix. Topics are created as
+                <prefix>/<deviceId>/telemetry, /command and /status.
+
+    endmenu
+
+    menu "Wi-Fi credentials"
+
+        config GW_WIFI_SSID
+            string "Wi-Fi SSID"
+            default ""
+            help
+                Wi-Fi network name. This value is stored in sdkconfig, which
+                must not be committed to source control.
+
+        config GW_WIFI_PASSWORD
+            string "Wi-Fi password"
+            default ""
+            help
+                Wi-Fi password. Never log or commit this value.
+
+    endmenu
+
+    menu "MQTT broker"
+
+        config GW_MQTT_HOST
+            string "MQTT broker hostname"
+            default "broker.hivemq.com"
+            help
+                Broker hostname only, for example broker.hivemq.com.
+                Do not include mqtt://, mqtts://, a port or a path; the port
+                is configured separately below.
+
+        config GW_MQTT_PORT
+            int "MQTT broker port"
+            range 1 65535
+            default 1883
+
+
+    endmenu
+
+    menu "GPIO assignments"
+
+        config GW_FLOW_SENSOR_GPIO
+            int "Water flow sensor signal GPIO"
+            range 0 39
+            default 27
+            help
+                Input GPIO for the flow sensor. The sensor output must be
+                conditioned to 3.3 V logic before reaching the ESP32.
+
+        config GW_FLOW_SENSOR_PULLUP
+            bool "Enable internal pull-up on flow sensor input"
+            default y
+            help
+                Enable only if the sensor interface requires a pull-up.
+                This does not replace external 5 V to 3.3 V level shifting.
+
+        config GW_RELAY_GPIO
+            int "Relay module IN GPIO"
+            range 0 33
+            default 26
+            help
+                Output GPIO that drives the relay module input only. It must
+                never power the pump or relay coil directly.
+
+        choice
+            prompt "Relay input active level"
+            default GW_RELAY_ACTIVE_LOW
+            help
+                Verify the actual relay module. Many 5 V relay boards are
+                active LOW, but this must be confirmed from the module
+                schematic or measured before connecting a pump.
+                Also verify that the relay input is compatible with a 3.3 V
+                GPIO; use a transistor driver or level shifter if required.
+
+            config GW_RELAY_ACTIVE_HIGH
+                bool "Active HIGH (GPIO HIGH energizes relay)"
+
+            config GW_RELAY_ACTIVE_LOW
+                bool "Active LOW (GPIO LOW energizes relay)"
+        endchoice
+
+        config GW_GREEN_LED_GPIO
+            int "Green LED GPIO"
+            range 0 33
+            default 2
+
+        config GW_RED_LED_GPIO
+            int "Red LED GPIO"
+            range 0 33
+            default 19
+
+    endmenu
+
+    menu "Flow sensor calibration"
+
+        config GW_FLOW_PULSES_PER_LITRE
+            int "Pulses per litre"
+            range 1 100000
+            default 450
+            help
+                Calibration constant for the actual sensor and installation.
+                Do not assume a datasheet value is accurate. Calibrate by
+                passing a known volume through the sensor and counting pulses.
+
+        config GW_FLOW_MAX_PLAUSIBLE_LPM
+            int "Maximum plausible flow (litres per minute)"
+            range 1 1000
+            default 60
+            help
+                Readings above this bound are treated as implausible. The pump
+                is de-energized and a sensor fault is reported.
+
+        config GW_FLOW_FAULT_CLEAR_MS
+            int "Plausible-flow recovery time (ms)"
+            range 1000 600000
+            default 5000
+            help
+                The implausible-flow fault clears only after flow remains
+                plausible for this long. The pump stays OFF while the fault
+                is active and may restart automatically once it clears.
+
+        config GW_FLOW_NO_PULSE_TIMEOUT_MS
+            int "No-pulse timeout while pump is on (ms)"
+            range 5000 3600000
+            default 60000
+            help
+                If the pump is running but no pulses arrive for this time,
+                the pump is switched off and a fault is reported. A no-flow
+                fault stays latched until authorized:true or a reboot.
+
+        config GW_FLOW_SAMPLE_INTERVAL_MS
+            int "Flow sample interval (ms)"
+            range 100 60000
+            default 1000
+
+    endmenu
+
+    menu "Telemetry"
+
+        config GW_TELEMETRY_INTERVAL_MS
+            int "Minimum telemetry publish interval (ms)"
+            range 1000 3600000
+            default 15000
+            help
+                Telemetry is published only when new water consumption exists.
+                A separate status heartbeat is published periodically.
+
+        config GW_TELEMETRY_MIN_DELTA_ML
+            int "Minimum unpublished consumption before telemetry (ml)"
+            range 1 10000
+            default 10
+            help
+                Small pulse increments are batched until this volume is
+                reached or the publish interval elapses.
+
+    endmenu
+
+endmenu

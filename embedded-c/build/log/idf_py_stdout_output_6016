@@ -1,0 +1,149 @@
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:7176
+load:0x40078000,len:15564
+ho 0 tail 12 room 4
+load:0x40080400,len:4
+load:0x40080404,len:3904
+entry 0x40080640
+[0;32mI (31) boot: ESP-IDF HEAD-HASH-NOTFOUND 2nd stage bootloader[0m
+[0;32mI (31) boot: compile time Dec  7 2026 10:23:56[0m
+[0;32mI (32) boot: Multicore bootloader[0m
+[0;32mI (36) boot: chip revision: v3.1[0m
+[0;32mI (40) boot.esp32: SPI Speed      : 40MHz[0m
+[0;32mI (45) boot.esp32: SPI Mode       : DIO[0m
+[0;32mI (49) boot.esp32: SPI Flash Size : 4MB[0m
+[0;32mI (54) boot: Enabling RNG early entropy source...[0m
+[0;32mI (59) boot: Partition Table:[0m
+[0;32mI (63) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (70) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (78) boot:  1 phy_init         RF data          01 01 0000f000 00001000[0m
+[0;32mI (85) boot:  2 factory          factory app      00 00 00010000 00177000[0m
+[0;32mI (93) boot: End of partition table[0m
+[0;32mI (97) esp_image: segment 0: paddr=00010020 vaddr=3f400020 size=27b98h (162712) map[0m
+[0;32mI (161) esp_image: segment 1: paddr=00037bc0 vaddr=3ffb0000 size=03f58h ( 16216) load[0m
+[0;32mI (167) esp_image: segment 2: paddr=0003bb20 vaddr=40080000 size=044f8h ( 17656) load[0m
+[0;32mI (174) esp_image: segment 3: paddr=00040020 vaddr=400d0020 size=a8254h (688724) map[0m
+[0;32mI (411) esp_image: segment 4: paddr=000e827c vaddr=400844f8 size=13180h ( 78208) load[0m
+[0;32mI (454) boot: Loaded app from partition at offset 0x10000[0m
+[0;32mI (454) boot: Disabling RNG early entropy source...[0m
+[0;32mI (466) cpu_start: Multicore app[0m
+[0;32mI (474) cpu_start: Pro cpu start user code[0m
+[0;32mI (474) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (474) app_init: Application information:[0m
+[0;32mI (477) app_init: Project name:     groundwater_management_system[0m
+[0;32mI (484) app_init: App version:      1979a39-dirty[0m
+[0;32mI (490) app_init: Compile time:     Dec  7 2026 10:21:07[0m
+[0;32mI (495) app_init: ELF file SHA256:  a6ecc9688...[0m
+[0;32mI (501) app_init: ESP-IDF:          v5.3.1[0m
+[0;32mI (506) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (510) efuse_init: Max chip rev:     v3.99 [0m
+[0;32mI (515) efuse_init: Chip rev:         v3.1[0m
+[0;32mI (520) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (527) heap_init: At 3FFAE6E0 len 00001920 (6 KiB): DRAM[0m
+[0;32mI (533) heap_init: At 3FFB92D0 len 00026D30 (155 KiB): DRAM[0m
+[0;32mI (540) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM[0m
+[0;32mI (546) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM[0m
+[0;32mI (552) heap_init: At 40097678 len 00008988 (34 KiB): IRAM[0m
+[0;32mI (560) spi_flash: detected chip: generic[0m
+[0;32mI (563) spi_flash: flash io: dio[0m
+[0;32mI (568) main_task: Started on CPU0[0m
+[0;32mI (572) main_task: Calling app_main()[0m
+[0;32mI (575) gw_main: Groundwater Management System firmware 1.0.0 booting[0m
+[0;32mI (582) gw_main: Device=GW001, relay GPIO=26 (active LOW), flow GPIO=27, calibration=450 pulses/L[0m
+[0;32mI (592) gw_main: Pump default state: OFF. Backend authorization is required.[0m
+[0;32mI (600) gpio: GPIO[26]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (609) relay: Relay initialized OFF: GPIO=26, active level=LOW[0m
+[0;32mI (629) gpio: GPIO[2]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (630) gpio: GPIO[18]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (637) gpio: GPIO[19]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (646) led: LEDs initialized: green=GPIO2 yellow=GPIO18 red=GPIO19[0m
+[0;32mI (653) led: Status indication changed to 1[0m
+[0;32mI (658) gpio: GPIO[27]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:1 [0m
+[0;32mI (668) flow_sensor: Flow sensor initialized: GPIO=27, calibration=450 pulses/L, plausible max=60.0 L/min[0m
+[0;32mI (679) water_usage: Restored total consumption: 0.640 L[0m
+[0;32mI (684) water_usage: Water usage initialized: 0.640 L restored[0m
+[0;32mI (695) wifi:wifi driver task: 3ffc282c, prio:23, stack:6656, core=0[0m
+[0;32mI (701) wifi:wifi firmware version: ccaebfa[0m
+[0;32mI (702) wifi:wifi certification version: v7.0[0m
+[0;32mI (704) wifi:config NVS flash: enabled[0m
+[0;32mI (708) wifi:config nano formating: disabled[0m
+[0;32mI (712) wifi:Init data frame dynamic rx buffer num: 32[0m
+[0;32mI (717) wifi:Init static rx mgmt buffer num: 5[0m
+[0;32mI (721) wifi:Init management short buffer num: 32[0m
+[0;32mI (725) wifi:Init dynamic tx buffer num: 32[0m
+[0;32mI (729) wifi:Init static rx buffer size: 1600[0m
+[0;32mI (733) wifi:Init static rx buffer num: 10[0m
+[0;32mI (737) wifi:Init dynamic rx buffer num: 32[0m
+[0;32mI (742) wifi_init: rx ba win: 6[0m
+[0;32mI (745) wifi_init: accept mbox: 6[0m
+[0;32mI (749) wifi_init: tcpip mbox: 32[0m
+[0;32mI (753) wifi_init: udp mbox: 6[0m
+[0;32mI (756) wifi_init: tcp mbox: 6[0m
+[0;32mI (760) wifi_init: tcp tx win: 5760[0m
+[0;32mI (764) wifi_init: tcp rx win: 5760[0m
+[0;32mI (768) wifi_init: tcp mss: 1440[0m
+[0;32mI (772) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (777) wifi_init: WiFi RX IRAM OP enabled[0m
+[0;32mI (783) wifi:Set ps type: 0, coexist: 0[0m
+
+[0;32mI (786) phy_init: phy_version 4830,54550f7,Jun 20 2024,14:22:08[0m
+[0;32mI (875) wifi:mode : sta (30:76:f5:e5:d1:a0)[0m
+[0;32mI (876) wifi:enable tsf[0m
+[0;32mI (878) wifi: Wi-Fi manager initialized (credentials configured: yes)[0m
+[0;32mI (880) wifi: Wi-Fi station started[0m
+[0;32mI (887) mqtt: MQTT configured: host=broker.hivemq.com port=1883 device=GW001 topics=groundwater/GW001/command | groundwater/GW001/telemetry[0m
+[0;32mI (892) wifi:new:<1,0>, old:<1,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0[0m
+[0;32mI (903) wifi:state: init -> auth (0xb0)[0m
+[0;32mI (1646) gw_main: Application loop started[0m
+[0;32mI (2169) wifi:state: auth -> assoc (0x0)[0m
+[0;32mI (2182) wifi:state: assoc -> run (0x10)[0m
+[0;32mI (2199) wifi:connected with Realms 12+, aid = 9, channel 1, BW20, bssid = ae:ff:fd:dd:45:11[0m
+[0;32mI (2200) wifi:security: WPA3-SAE, phy: bgn, rssi: -75[0m
+[0;32mI (2202) wifi:pm start, type: 0[0m
+
+[0;32mI (2205) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us[0m
+[0;32mI (2214) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us[0m
+[0;32mI (2221) wifi:AP's beacon interval = 102400 us, DTIM period = 2[0m
+[0;32mI (2258) wifi:<ba-add>idx:0 (ifx:0, ae:ff:fd:dd:45:11), tid:0, ssn:4, winSize:64[0m
+[0;32mI (3230) esp_netif_handlers: sta ip: 10.52.43.241, mask: 255.255.255.0, gw: 10.52.43.61[0m
+[0;32mI (3231) wifi: Wi-Fi connected, IP=10.52.43.241[0m
+[0;32mI (3265) mqtt: MQTT client started[0m
+[0;32mI (3266) gw_main: Wi-Fi connected[0m
+[0;32mI (3267) led: Status indication changed to 2[0m
+[0;32mI (3896) mqtt: MQTT connected; subscribed to command topic (msg_id=13966)[0m
+[0;32mI (3968) gw_main: MQTT connected[0m
+[0;32mI (3972) gw_main: Status published: waiting_authorization[0m
+[0;32mI (3972) led: Status indication changed to 3[0m
+[0;32mI (4216) mqtt: Command subscription acknowledged (msg_id=13966)[0m
+����������������������������������������������������������������0;32mI (63993) gw_main: Status published: waiting_authorization[0m
+[0;32mI (63999) gw_main: Telemetry queued: delta=0.664 L total=1.304 L rate=0.00 L/min[0m
+[0;32mI (124004) gw_main: Status published: waiting_authorization[0m
+[0;32mI (139012) gw_main: Telemetry queued: delta=0.396 L total=1.700 L rate=1.73 L/min[0m
+[0;32mI (184030) gw_main: Status published: waiting_authorization[0m
+[0;32mI (227007) mqtt: Validated pump command queued: id=pump_82a10a54-00d4-44d9-a076-4a5a955e259e authorized=false expiry=0 s[0m
+[0;33mW (227048) gw_main: Backend LOCK command id=pump_82a10a54-00d4-44d9-a076-4a5a955e259e; pump OFF until a new authorization arrives[0m
+[0;32mI (227049) led: Status indication changed to 5[0m
+[0;32mI (227058) gw_main: Status published: locked[0m
+[0;32mI (287068) gw_main: Status published: locked[0m
+[0;32mI (347075) gw_main: Status published: locked[0m
+[0;32mI (407081) gw_main: Status published: locked[0m
+����������������������������������������������������������������[0;32mI (467128) gw_main: Status published: locked[0m
+[0;32mI (484141) gw_main: Telemetry queued: delta=0.951 L total=2.651 L rate=1.33 L/min[0m
+[0;32mI (527163) gw_main: Status published: locked[0m
+[0;33mW (531110) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (567750) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;33mW (581828) mqtt: Rejected duplicate commandId=pump_82a10a54-00d4-44d9-a076-4a5a955e259e[0m
+[0;32mI (587179) gw_main: Status published: locked[0m
+[0;32mI (647193) gw_main: Status published: locked[0m
+[0;32mI (707228) gw_main: Status published: locked[0m
+[0;32mI (767275) gw_main: Status published: locked[0m
+����������������������������������������������������������������[0;32mI (827323) gw_main: Status published: locked[0m
+[0;32mI (887329) gw_main: Status published: locked[0m
+[0;32mI (947342) gw_main: Status published: locked[0m
+����������������������������������������������������������������0;32mI (1007365) gw_main: Status published: locked[0m
+[0;32mI (1067422) gw_main: Status published: locked[0m
