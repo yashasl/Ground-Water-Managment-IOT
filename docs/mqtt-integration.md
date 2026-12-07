@@ -6,8 +6,8 @@ SQLite. Devices publish telemetry, status, and acknowledgements. The backend
 publishes pump commands and records the resulting device state.
 
 Firmware behavior is documented in
-[hardware-integration.md](./hardware-integration.md). The `embedded-c/` files are
-placeholders, so the firmware still has to implement that contract.
+[hardware-integration.md](./hardware-integration.md). Firmware is not in this
+repository, so the firmware owner still has to implement that contract.
 
 ## 1. Connection
 

@@ -12,8 +12,9 @@ administrator workspaces, including Razorpay test-mode penalty payments.
 - `backend/` — Express 5 API, JWT auth, SQLite access, MQTT worker, Razorpay
   order/verification integration.
 - `database/` — complete schema (`schema.sql`), seed data, and ordered migrations.
-- `embedded-c/` — firmware placeholders; firmware integration is still to be
-  implemented by the hardware owner.
+- Firmware is not in this repository. The ESP32 firmware is owned and kept
+  by the hardware teammate; it must follow
+  [hardware-integration.md](docs/hardware-integration.md).
 - `docs/` — API, architecture, integration, environment, and hardware contracts.
 
 The frontend talks only to the backend REST API. It does not connect directly to
@@ -46,8 +47,8 @@ SQLite or MQTT.
   `RAZORPAY_ALLOW_LIVE=false`.
 - Frontend: live API and error states are wired; demo data is opt-in with
   `VITE_DEMO_MODE=true`.
-- Embedded C remains a placeholder-only directory; no firmware implementation
-  exists to update. The hardware contract now documents plain `mqtt://` and
+- Firmware: not in this repository (the empty `embedded-c/` placeholder
+  folder was removed); the hardware teammate maintains it. The hardware contract now documents plain `mqtt://` and
   `WiFiClient`/`PubSubClient` requirements.
 
 ## Quick start

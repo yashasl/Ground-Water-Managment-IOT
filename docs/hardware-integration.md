@@ -1,9 +1,9 @@
 # Hardware Integration
 
 This document describes the contract the ESP32/device firmware must implement
-to work with the backend. The `embedded-c/` files are currently zero-byte
-placeholders, so no existing firmware MQTT implementation was available to
-modify.
+to work with the backend. Firmware is not kept in this repository (the former
+empty `embedded-c/` placeholder folder was removed), so no existing firmware
+MQTT implementation was available to modify.
 
 The firmware and backend must agree on the topic names and payload shapes below
 before the first hardware test.
@@ -334,8 +334,8 @@ npm run test:integration
 
 ## 11. Firmware work still required
 
-The `embedded-c/` directory currently contains placeholder/zero-byte files. The
-firmware owner must implement and confirm:
+Firmware is not in this repository. The firmware owner must implement and
+confirm:
 
 - Wi-Fi provisioning and secure storage of the existing Wi-Fi credentials.
 - A `WiFiClient`/`PubSubClient` MQTT client using the configured host and port.
