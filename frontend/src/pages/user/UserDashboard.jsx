@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   CreditCard,
   Droplets,
   Gauge,
+  ShoppingCart,
   TrendingUp,
   Waves,
 } from 'lucide-react';
@@ -20,6 +21,8 @@ import PumpStatus from '../../components/dashboard/PumpStatus';
 import WaterUsageCard from '../../components/dashboard/WaterUsageCard';
 import ConsumptionChart from '../../components/charts/ConsumptionChart';
 import dashboardService from '../../services/dashboardService';
+import LiveIndicator from '../../components/common/LiveIndicator';
+import useLiveUpdates from '../../hooks/useLiveUpdates';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatLitres, formatPreciseLitres } from '../../utils/formatWater';
 
@@ -28,35 +31,33 @@ const UserDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
+  const navigate = useNavigate();
 
-    dashboardService
-      .getUserDashboard()
-      .then((result) => {
-        if (active) {
-          setData(result);
-        }
-      })
-      .catch((requestError) => {
-        if (active) {
-          setError(
-            requestError.response?.data?.message ||
-              requestError.message ||
-              'Unable to load your household dashboard.',
-          );
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+  // silent: refresh in place (live update) without the full-page loader, and
+  // keep the last good data if a background refresh fails.
+  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
+    try {
+      const result = await dashboardService.getUserDashboard();
+      setData(result);
+      setError('');
+    } catch (requestError) {
+      if (!silent) {
+        setError(
+          requestError.response?.data?.message || requestError.message || 'Unable to load your household dashboard.',
+        );
+      }
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const liveState = useLiveUpdates(() => loadDashboard({ silent: true }));
 
   if (loading) {
     return (
@@ -104,15 +105,18 @@ const UserDashboard = () => {
         title="Your water, at a glance"
         subtitle={`Current cycle ${currentUsage.cycleLabel}. Readings are refreshed from your linked meter.`}
         actions={
-          <Link to="/water-history" className="btn btn-secondary">
-            <Waves size={17} />
-            View usage history
-          </Link>
+          <>
+            <LiveIndicator state={liveState} />
+            <Link to="/water-history" className="btn btn-secondary">
+              <Waves size={17} />
+              View usage history
+            </Link>
+          </>
         }
       />
 
       <div className="alert-stack">
-        {alerts.map((alert) => (
+        {alerts.filter((alert) => alert.id !== 'entitlement-exhausted').map((alert) => (
           <ThresholdAlert key={alert.id} alert={alert} />
         ))}
       </div>
@@ -152,17 +156,24 @@ const UserDashboard = () => {
       ) : null}
 
       {entitlement?.exhausted ? (
-        <div className="alert alert-danger" role="status">
+        <div className="alert alert-danger alert-zero-balance" role="alert">
           <span className="alert-icon">
             <AlertTriangle size={19} />
           </span>
-          <div>
-            <strong>Your water allowance is used up</strong>
+          <div className="alert-zero-balance-body">
+            <strong>Your water balance is 0 litres. Purchase additional water to continue.</strong>
             <p>
-              <Link to="/payments">Buy additional water</Link> to resume delivery. The pump restarts only after the
-              backend verifies the payment and the meter acknowledges the new authorization.
+              {entitlement.reason === 'FREE_ALLOWANCE_EXHAUSTED'
+                ? `Your free ${formatPreciseLitres(entitlement.freeAllowanceLitres)} ${periodText} is used up and you have no purchased water.`
+                : 'Your free allowance and all purchased water are used up.'}{' '}
+              Water delivery is stopped. It restarts after the payment is verified and the meter confirms the new
+              authorization.
             </p>
           </div>
+          <button type="button" className="btn btn-danger" onClick={() => navigate('/payments#buy-water')}>
+            <ShoppingCart size={17} />
+            BUY NOW
+          </button>
         </div>
       ) : null}
 

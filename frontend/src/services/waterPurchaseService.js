@@ -22,8 +22,9 @@ const getEntitlement = async () => {
   return data?.entitlement ?? data;
 };
 
-const createOrder = async (packId) => {
-  const data = await withMockFallback(api.post('/water-purchases/orders', { pack_id: packId }), null);
+// Sends only the number of litres; the backend computes the amount.
+const createOrder = async (litres) => {
+  const data = await withMockFallback(api.post('/water-purchases/orders', { litres }), null);
   if (!data) {
     throw new Error('Water purchases are unavailable in demo mode.');
   }

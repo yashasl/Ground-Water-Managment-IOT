@@ -15,6 +15,9 @@ import Loader from '../../components/common/Loader';
 import PaymentCard from '../../components/payment/PaymentCard';
 import PaymentHistory from '../../components/payment/PaymentHistory';
 import WaterPurchaseCard from '../../components/payment/WaterPurchaseCard';
+import LiveIndicator from '../../components/common/LiveIndicator';
+import useLiveUpdates from '../../hooks/useLiveUpdates';
+import { useLocation } from 'react-router-dom';
 import paymentService from '../../services/paymentService';
 import waterPurchaseService from '../../services/waterPurchaseService';
 import { useAuth } from '../../hooks/useAuth';
@@ -43,7 +46,8 @@ const PaymentPage = () => {
   const [waterOptions, setWaterOptions] = useState(null);
   // The registered phone number lets Razorpay skip its "enter mobile" step.
   const checkoutContact = String(user?.phone || '').replace(/[^0-9+]/g, '');
-  const [buyingPackId, setBuyingPackId] = useState(null);
+  const [buying, setBuying] = useState(false);
+  const location = useLocation();
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -81,6 +85,10 @@ const PaymentPage = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Live: payments, credits, readings and pump changes refresh this page
+  // without a manual reload (at most every 3 s).
+  const liveState = useLiveUpdates(() => loadData({ silent: true }), { minIntervalMs: 3000 });
 
   const handlePay = async () => {
     if (!penalty || processing) {
@@ -204,8 +212,8 @@ const PaymentPage = () => {
     }
   };
 
-  const handleBuyWater = async (pack) => {
-    if (buyingPackId) {
+  const handleBuyWater = async (litres) => {
+    if (buying) {
       return;
     }
 
@@ -219,11 +227,11 @@ const PaymentPage = () => {
       return;
     }
 
-    setBuyingPackId(pack.id);
+    setBuying(true);
     setMessage(null);
 
     try {
-      const orderData = await waterPurchaseService.createOrder(pack.id);
+      const orderData = await waterPurchaseService.createOrder(litres);
       const RazorpayCheckout = await loadRazorpayCheckout();
       const order = orderData.order;
 
@@ -232,7 +240,7 @@ const PaymentPage = () => {
         amount: Number(order.amount),
         currency: order.currency || 'INR',
         name: 'Groundwater Management',
-        description: `Additional water: ${orderData.pack?.label || pack.label}`,
+        description: `Additional water: ${orderData.litres ?? litres} L`,
         order_id: order.id,
         prefill: { name: user?.name || '', email: user?.email || '', contact: checkoutContact },
         theme: { color: '#1474c4' },
@@ -248,8 +256,8 @@ const PaymentPage = () => {
               type: 'success',
               title: 'Payment verified',
               text: stillRestricted
-                ? `${result.purchase?.litres ?? pack.litres} L credited, but the pump stays restricted because of another restriction (for example an unpaid penalty or an administrator stop).`
-                : `${result.purchase?.litres ?? pack.litres} L credited. The backend has sent a time-limited pump authorization; it takes effect when the meter acknowledges it.`,
+                ? `${result.purchase?.litres ?? litres} L credited, but the pump stays restricted because of another restriction (for example an unpaid penalty or an administrator stop).`
+                : `${result.purchase?.litres ?? litres} L credited. The backend has sent a time-limited pump authorization; it takes effect when the meter acknowledges it.`,
             });
           } catch (verificationError) {
             setMessage({
@@ -261,17 +269,17 @@ const PaymentPage = () => {
                 'The payment could not be verified, so no water was credited. If money was debited, do not pay again: ask the administrator to check the Razorpay dashboard.',
             });
           } finally {
-            setBuyingPackId(null);
+            setBuying(false);
             await loadData({ silent: true });
           }
         },
         modal: {
-          ondismiss: () => setBuyingPackId(null),
+          ondismiss: () => setBuying(false),
         },
       });
 
       checkout.on('payment.failed', (response) => {
-        setBuyingPackId(null);
+        setBuying(false);
         setMessage({
           type: 'danger',
           title: 'Razorpay payment failed',
@@ -281,7 +289,7 @@ const PaymentPage = () => {
 
       checkout.open();
     } catch (checkoutError) {
-      setBuyingPackId(null);
+      setBuying(false);
       setMessage({
         type: 'danger',
         title: 'Unable to start checkout',
@@ -307,12 +315,15 @@ const PaymentPage = () => {
       <PageHeader
         eyebrow="Billing"
         title="Payments & penalties"
-        subtitle="Pay a verified penalty through Razorpay. The backend recalculates the amount and re-checks pump restrictions after payment."
+        subtitle="Buy additional water or pay a penalty through Razorpay. The backend calculates every amount and re-checks pump access after each verified payment."
         actions={
-          <span className={`badge ${configured ? 'badge-info' : 'badge-warning'}`}>
-            <ShieldCheck size={13} />
-            {configured ? (testMode ? 'Razorpay test mode' : 'Razorpay live mode') : 'Razorpay not configured'}
-          </span>
+          <>
+            <LiveIndicator state={liveState} />
+            <span className={`badge ${configured ? 'badge-info' : 'badge-warning'}`}>
+              <ShieldCheck size={13} />
+              {configured ? (testMode ? 'Razorpay test mode' : 'Razorpay live mode') : 'Razorpay not configured'}
+            </span>
+          </>
         }
       />
 
@@ -355,7 +366,12 @@ const PaymentPage = () => {
         </div>
       ) : null}
 
-      <WaterPurchaseCard options={waterOptions} onBuy={handleBuyWater} buyingPackId={buyingPackId} />
+      <WaterPurchaseCard
+        options={waterOptions}
+        onBuy={handleBuyWater}
+        buying={buying}
+        focusOnMount={location.hash === '#buy-water'}
+      />
 
       <section className="stats-grid">
         <StatCard

@@ -25,8 +25,8 @@ const PumpStatus = ({ device }) => {
           <Power size={24} />
         </span>
         <div>
-          <span>Pump access</span>
-          <strong>{isRestricted ? 'Restricted' : isAllowed ? 'Allowed' : isUnlinked ? 'Unlinked' : 'Unknown'}</strong>
+          <span>Pump</span>
+          <strong>{isRestricted ? 'OFF (restricted)' : isAllowed ? 'ON (allowed)' : isUnlinked ? 'Unlinked' : 'Unknown'}</strong>
         </div>
       </div>
 
@@ -35,7 +35,10 @@ const PumpStatus = ({ device }) => {
           <dt>
             <StatusIcon size={14} /> Connectivity
           </dt>
-          <dd>{isOnline ? 'Online' : 'Offline'}</dd>
+          <dd>
+            <span className={`presence-dot presence-dot-${isOnline ? 'online' : 'offline'}`} aria-hidden="true" />
+            {isOnline ? 'Device Online' : 'Device Offline'}
+          </dd>
         </div>
         <div>
           <dt>

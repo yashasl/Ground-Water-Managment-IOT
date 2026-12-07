@@ -7,6 +7,8 @@ import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import PumpStatus from '../../components/dashboard/PumpStatus';
 import deviceService from '../../services/deviceService';
+import LiveIndicator from '../../components/common/LiveIndicator';
+import useLiveUpdates from '../../hooks/useLiveUpdates';
 
 const formatSignal = (signal) => (signal === null || signal === undefined ? 'Not reported' : `${signal} dBm`);
 
@@ -20,19 +22,22 @@ const DeviceStatus = () => {
   const loadStatus = async ({ silent = false } = {}) => {
     if (!silent) {
       setLoading(true);
+      setError('');
     }
-    setError('');
 
     try {
       const result = await deviceService.getDeviceStatus();
       setDevice(result);
       return result;
     } catch (requestError) {
-      setError(
-        requestError.response?.data?.message ||
-          requestError.message ||
-          'Unable to load device status. Check that the API and MQTT ingestion are running.',
-      );
+      // A failed background (live) refresh keeps the last good data on screen.
+      if (!silent) {
+        setError(
+          requestError.response?.data?.message ||
+            requestError.message ||
+            'Unable to load device status. Check that the API and MQTT ingestion are running.',
+        );
+      }
       return null;
     } finally {
       if (!silent) {
@@ -66,6 +71,10 @@ const DeviceStatus = () => {
       active = false;
     };
   }, []);
+
+  // Live: device online/offline, pump commands and acknowledgements update
+  // this page as they happen (no manual refresh needed).
+  const liveState = useLiveUpdates(() => loadStatus({ silent: true }));
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -121,10 +130,13 @@ const DeviceStatus = () => {
         title="Device status"
         subtitle="Inspect the household meter, pump authorization, and recent device activity."
         actions={
-          <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={refreshing}>
-            <RefreshCw size={17} className={refreshing ? 'spin' : ''} />
-            {refreshing ? 'Refreshing...' : 'Refresh status'}
-          </button>
+          <>
+            <LiveIndicator state={liveState} />
+            <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={refreshing}>
+              <RefreshCw size={17} className={refreshing ? 'spin' : ''} />
+              {refreshing ? 'Refreshing...' : 'Refresh status'}
+            </button>
+          </>
         }
       />
 
@@ -155,7 +167,12 @@ const DeviceStatus = () => {
       <section className="stats-grid">
         <StatCard
           label="Connectivity"
-          value={device.status === 'online' ? 'Online' : 'Offline'}
+          value={
+            <>
+              <span className={`presence-dot presence-dot-${device.status === 'online' ? 'online' : 'offline'}`} aria-hidden="true" />
+              {device.status === 'online' ? 'Device Online' : 'Device Offline'}
+            </>
+          }
           hint={`Last seen ${device.lastSeen}`}
           icon={Wifi}
           tone={device.status === 'online' ? 'green' : 'red'}
