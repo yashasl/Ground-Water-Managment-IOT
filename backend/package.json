@@ -11,7 +11,7 @@
     "db:init": "node scripts/initDb.js",
     "db:migrate": "node scripts/migrateDb.js",
     "db:seed": "node scripts/seedDb.js",
-    "db:setup": "npm run db:init && npm run db:seed",
+    "db:setup": "npm run db:init && npm run db:migrate && npm run db:seed",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --runInBand",

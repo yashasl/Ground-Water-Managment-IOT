@@ -192,6 +192,12 @@ const testConnection = async () => {
   };
 };
 
+// Runs a multi-statement SQL script on the shared connection. Used by the
+// in-memory integration tests to load schema.sql; not used by request paths.
+const executeScript = (sql) => {
+  database.exec(sql);
+};
+
 const closePool = async () => {
   if (database.isOpen) {
     database.close();
@@ -203,5 +209,6 @@ module.exports = {
   withTransaction,
   testConnection,
   closePool,
+  executeScript,
   isUniqueConstraintError,
 };
