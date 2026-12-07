@@ -327,8 +327,10 @@ All require `Authorization: Bearer <token>` except the webhook.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/water/entitlement` | `{ entitlement: { freeAllowanceLitres, consumedLitres, remainingFreeLitres, purchasedLitres, paidUsedLitres, remainingPaidLitres, overdrawnLitres, totalAvailableLitres, exhausted, reason, period, resetsAt } }` |
-| GET | `/api/water-purchases/options` | Configured packs, Razorpay state, current entitlement |
-| POST | `/api/water-purchases/orders` | Body `{ "pack_id": "pack_5l" }`. Amount/litres come from `WATER_PACKS`; 503 `WATER_PURCHASE_NOT_CONFIGURED` when blank |
+| GET | `/api/water-purchases/options` | `pricing` { pricePerLitrePaise, pricePerLitre, minLitres, maxLitres, litreStep }, Razorpay state, current entitlement |
+| POST | `/api/water-purchases/orders` | Body `{ "litres": 7 }`. Amount = litres x `WATER_PRICE_PER_LITRE_PAISE`, computed on the server; 400 `INVALID_LITRES` for bad input; 503 `WATER_PURCHASE_NOT_CONFIGURED` when the price is 0 |
+| POST | `/api/events/ticket` | Returns a 60-second, single-use ticket for the live stream |
+| GET | `/api/events?ticket=...` | Server-Sent Events stream for the ticket's household only. Events: `ready`, `update` `{ types: ["reading"\|"device"\|"pump"\|"payment"], at }`; the client re-loads via the normal APIs |
 | POST | `/api/water-purchases/verify` | Body `{ order_id, payment_id, signature }`. Verifies signature, fetches the captured payment, credits once |
 | GET | `/api/water-purchases` | Purchase history |
 | POST | `/api/payments/webhook` | Razorpay webhook. Raw body, `X-Razorpay-Signature` HMAC with `RAZORPAY_WEBHOOK_SECRET`; 503 when the secret is blank |

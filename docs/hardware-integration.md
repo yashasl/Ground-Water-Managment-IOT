@@ -363,7 +363,7 @@ owner before flashing production devices.
   `groundwater/{deviceId}/command` (never retained).
 - When the household's 2 L free daily allowance and any purchased water are
   used up, the backend publishes `authorized: false` with reason
-  `FREE_ALLOWANCE_EXHAUSTED` or `PAID_ENTITLEMENT_EXHAUSTED`. The relay must
+  `FREE_ALLOWANCE_EXHAUSTED` or `TOTAL_WATER_BALANCE_EXHAUSTED`. The relay must
   switch to the safe OFF state and the red LED should show.
 - Access is restored by a new `authorized: true` command (reasons
   `WITHIN_FREE_ALLOWANCE` after the daily reset, or `WATER_PURCHASE_CONFIRMED`
@@ -371,3 +371,26 @@ owner before flashing production devices.
   `acknowledged: true` on the status topic, or on the ack topic.
 - The backend is not the safety layer: pump OFF on command expiry, MQTT loss,
   sensor fault or invalid command must be enforced in firmware.
+
+
+## Online/offline (MQTT Last Will) - firmware checklist
+
+The dashboard shows a green "Device Online" / red "Device Offline" from MQTT
+presence, not from water readings (the device may be idle with no flow).
+
+1. Connect options: Last Will topic `groundwater/{deviceId}/status`, message
+   `{"deviceId":"GW001","status":"offline"}`, QoS 1, **retain = true**.
+   Keep-alive 15-30 s (the broker detects a lost device after ~1.5 x keep-alive).
+2. Right after connecting: publish `{"deviceId":"GW001","status":"online","pumpOn":false}`
+   with **retain = true**, then subscribe to `groundwater/{deviceId}/command`.
+3. On a planned shutdown: publish the `offline` message (retained) before
+   disconnecting.
+4. Use `status` only for presence (`online`/`offline`); report the relay with
+   `pumpOn` (true/false). `locked`/`unlocked` are still accepted during the
+   transition.
+5. After obeying a command, publish (retain = false)
+   `{"deviceId":"GW001","status":"online","pumpOn":true,"lastCommandId":"<commandId>","acknowledged":true}`.
+6. Safety: relay OFF on boot, on MQTT loss, when `expiresAt` has passed, or on a
+   sensor fault. Treat any `authorized:false` as OFF.
+7. Use a unique MQTT client ID; a duplicate ID on the public broker disconnects
+   the device and triggers a false "offline".

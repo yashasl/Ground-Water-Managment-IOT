@@ -320,10 +320,16 @@ unchanged and still applies independently.
   `ALLOWANCE_PERIOD` (confirmed: **daily**, day boundary in
   `ALLOWANCE_TIMEZONE`, default Asia/Kolkata).
 - When free litres and purchased litres are both used up, the backend revokes
-  pump access (`FREE_ALLOWANCE_EXHAUSTED` / `PAID_ENTITLEMENT_EXHAUSTED`).
-- Purchases are **fixed packs** from `WATER_PACKS`. **Prices are not decided**:
-  while `WATER_PACKS` is blank, purchases are disabled. Example shape:
-  `[{"id":"pack_5l","label":"5 litres","litres":5,"pricePaise":<price>}]`.
+  pump access: `FREE_ALLOWANCE_EXHAUSTED` when the household has never bought
+  water, otherwise `TOTAL_WATER_BALANCE_EXHAUSTED` (earlier name
+  `PAID_ENTITLEMENT_EXHAUSTED`, still recognised).
+- Purchases are **any quantity at INR 2 per litre** (owner decision
+  2026-12-07): `WATER_PRICE_PER_LITRE_PAISE=200`, `WATER_PURCHASE_MIN_LITRES=1`,
+  `WATER_PURCHASE_MAX_LITRES=500`, `WATER_PURCHASE_LITRE_STEP=1` (whole litres).
+  Amount = litres x price, computed in integer paise on the backend; the price
+  used is stored on each order (`water_purchases.price_per_litre_paise`).
+  Rejected: empty, 0, negative, letters, exponent notation, above the maximum,
+  finer than the step.
 - Purchased litres are a balance that does not expire. Usage above the free
   allowance in any period is deducted from it. Consumption is never reset by
   a payment.
@@ -336,8 +342,8 @@ unchanged and still applies independently.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/water/entitlement` | Free/purchased/consumed/remaining litres |
-| GET | `/api/water-purchases/options` | Configured packs + entitlement |
-| POST | `/api/water-purchases/orders` | `{ "pack_id": "..." }` → Razorpay order. Price/litres always from config |
+| GET | `/api/water-purchases/options` | `pricing` (price per litre, min/max litres, step) + entitlement |
+| POST | `/api/water-purchases/orders` | `{ "litres": 7 }` → Razorpay order for 1400 paise. Any client amount is ignored |
 | POST | `/api/water-purchases/verify` | Checkout signature + gateway fetch → credit once |
 | GET | `/api/water-purchases` | Purchase history |
 | POST | `/api/payments/webhook` | Unauthenticated; HMAC of raw body with `RAZORPAY_WEBHOOK_SECRET` |

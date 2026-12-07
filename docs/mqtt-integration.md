@@ -307,6 +307,19 @@ firmware owner.
     the pump restricted / allowed;
   - status `"pumpOn": true|false` sets the observed pump state and takes
     precedence over the lock word.
+- Presence (online/offline): the device publishes `{"deviceId":"GW001","status":"online"}`
+  with **retain=true** after connecting and sets an MQTT **Last Will** of
+  `{"deviceId":"GW001","status":"offline"}` (QoS 1, retain=true) on the same
+  status topic. The broker publishes the Last Will when the connection drops
+  (about 1.5 x keep-alive). Retained status messages are applied for presence
+  only (pump state, acknowledgements and errors in them are ignored), so the
+  latest presence survives a backend restart. `DEVICE_OFFLINE_THRESHOLD_SECONDS`
+  (default 300, 0 = off) is a fallback for firmware without a Last Will; status
+  heartbeats count as activity, so an idle device is not marked offline.
+- Pump-off reasons: `FREE_ALLOWANCE_EXHAUSTED` (never bought water) and
+  `TOTAL_WATER_BALANCE_EXHAUSTED` (free + purchased used up; earlier name
+  `PAID_ENTITLEMENT_EXHAUSTED`). Firmware must treat every `authorized:false`
+  command as relay OFF, whatever the reason.
 - Pump commands carry `reason` values `WITHIN_FREE_ALLOWANCE`,
   `PAID_ENTITLEMENT_AVAILABLE`, `WATER_PURCHASE_CONFIRMED`,
   `FREE_ALLOWANCE_EXHAUSTED`, `PAID_ENTITLEMENT_EXHAUSTED`, plus the existing

@@ -34,11 +34,15 @@ SQLite or MQTT.
   resend. **Live broker connectivity and firmware are still required.**
 - Prepaid water entitlement (CLAUDE.md): 2 free litres per household per day
   (`FREE_ALLOWANCE_LITRES`, `ALLOWANCE_PERIOD=daily`). When free and purchased
-  water are used up the backend revokes the pump; buying a fixed water pack
-  (`WATER_PACKS`) credits litres after server-side verification and
-  re-authorizes it. **Pack prices are not decided yet**, so purchases stay
-  disabled until `WATER_PACKS` is set. The monthly penalty system still applies
-  independently. See [razorpay-integration.md](docs/razorpay-integration.md#10-additional-water-purchases-prepaid-entitlement).
+  water are used up (total balance 0 L) the backend revokes the pump. Users buy
+  any quantity of water at **INR 2 per litre** (`WATER_PRICE_PER_LITRE_PAISE=200`,
+  1-500 whole litres by default); the backend computes the amount, credits the
+  litres after server-side verification and re-authorizes the pump. The monthly
+  penalty system still applies independently.
+- Live dashboard: the React pages update automatically over Server-Sent Events
+  (`GET /api/events`, one private stream per household); no manual refresh.
+- Device presence: online/offline comes from MQTT status messages, including the
+  ESP32's Last Will "offline"; a 300 s silence timeout remains as a fallback. See [razorpay-integration.md](docs/razorpay-integration.md#10-additional-water-purchases-prepaid-entitlement).
 - Razorpay: test-mode order creation, Checkout verification, signature
   validation, duplicate prevention, transactionally clearing only the paid
   penalty, and pump re-evaluation are implemented. An optional signed webhook

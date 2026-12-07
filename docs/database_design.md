@@ -284,7 +284,9 @@ keys, and foreign-key relationships before retiring the old database.
 
 ## Migration 012: prepaid water
 
-- `water_purchases`: one row per Razorpay order for an additional-water pack.
+- `water_purchases`: one row per Razorpay order for additional water
+  (`pack_id = 'per_litre'`; migration 013 adds `price_per_litre_paise`, the
+  price applied to that order).
   Integer `amount_paise`; unique `razorpay_order_id` / `razorpay_payment_id`;
   `status` created → paid | failed; `credit_source` checkout | webhook.
 - `razorpay_webhook_events`: unique `event_id` for webhook idempotency.
