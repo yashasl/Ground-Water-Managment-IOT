@@ -36,6 +36,88 @@ const normalizeMqttHost = (value) => {
   return host.replace(/^mqtt:\/\//i, '').replace(/\/+$/, '');
 };
 
+const ALLOWANCE_PERIODS = ['daily', 'monthly', 'lifetime'];
+
+const parseAllowancePeriod = (value) => {
+  const period = trim(value || '').toLowerCase() || 'daily';
+  if (!ALLOWANCE_PERIODS.includes(period)) {
+    throw new Error(`ALLOWANCE_PERIOD must be one of: ${ALLOWANCE_PERIODS.join(', ')}.`);
+  }
+  return period;
+};
+
+const parseNonNegative = (name, value, fallback) => {
+  if (value === undefined || String(value).trim() === '') {
+    return fallback;
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative number.`);
+  }
+  return parsed;
+};
+
+const parseTrackingStart = (value) => {
+  const raw = trim(value || '');
+  if (!raw) {
+    return null;
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error('ENTITLEMENT_TRACKING_START must be an ISO 8601 date or blank.');
+  }
+  return parsed.toISOString();
+};
+
+// Additional-water packs are supplied by the project owner. No tariff is
+// built in: when WATER_PACKS is blank, purchases are disabled.
+const parseWaterPacks = (value) => {
+  const raw = trim(value || '');
+  if (!raw) {
+    return [];
+  }
+
+  let packs;
+  try {
+    packs = JSON.parse(raw);
+  } catch {
+    throw new Error('WATER_PACKS must be a JSON array, for example [{"id":"pack_5l","litres":5,"pricePaise":1000}].');
+  }
+
+  if (!Array.isArray(packs)) {
+    throw new Error('WATER_PACKS must be a JSON array.');
+  }
+
+  const ids = new Set();
+  return packs.map((pack, index) => {
+    const id = typeof pack?.id === 'string' ? pack.id.trim() : '';
+    const litres = Number(pack?.litres);
+    const pricePaise = Number(pack?.pricePaise);
+
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) {
+      throw new Error(`WATER_PACKS[${index}].id must be 1-32 letters, digits, "_" or "-".`);
+    }
+    if (ids.has(id)) {
+      throw new Error(`WATER_PACKS contains the duplicate id "${id}".`);
+    }
+    if (!Number.isFinite(litres) || litres <= 0) {
+      throw new Error(`WATER_PACKS[${index}].litres must be a positive number.`);
+    }
+    // Razorpay's minimum order amount is 100 paise (INR 1).
+    if (!Number.isInteger(pricePaise) || pricePaise < 100) {
+      throw new Error(`WATER_PACKS[${index}].pricePaise must be an integer of at least 100.`);
+    }
+
+    ids.add(id);
+    return {
+      id,
+      litres,
+      pricePaise,
+      label: typeof pack.label === 'string' && pack.label.trim() ? pack.label.trim().slice(0, 60) : `${litres} L`,
+    };
+  });
+};
+
 const mqttHost = normalizeMqttHost(process.env.MQTT_HOST);
 const mqttPort = toPort(process.env.MQTT_PORT, 1883);
 const nodeEnv = process.env.NODE_ENV || 'development';
@@ -72,6 +154,17 @@ const config = {
   cronTimezone: process.env.CRON_TIMEZONE || 'Asia/Kolkata',
   pumpCommandTtlSeconds: toNumber(process.env.PUMP_COMMAND_TTL_SECONDS, 7 * 24 * 60 * 60),
   deviceOfflineThresholdSeconds: toNumber(process.env.DEVICE_OFFLINE_THRESHOLD_SECONDS, 300),
+  // Prepaid water entitlement (CLAUDE.md sections 1 and 6).
+  entitlement: {
+    enforcementEnabled: toBoolean(process.env.ENTITLEMENT_ENFORCEMENT, true),
+    freeAllowanceLitres: parseNonNegative('FREE_ALLOWANCE_LITRES', process.env.FREE_ALLOWANCE_LITRES, 2),
+    period: parseAllowancePeriod(process.env.ALLOWANCE_PERIOD),
+    timezone: trim(process.env.ALLOWANCE_TIMEZONE) || trim(process.env.CRON_TIMEZONE) || 'Asia/Kolkata',
+    trackingStart: parseTrackingStart(process.env.ENTITLEMENT_TRACKING_START),
+    waterPacks: parseWaterPacks(process.env.WATER_PACKS),
+    // 0 disables the guard. Readings above this volume are rejected as implausible.
+    maxReadingDeltaLitres: parseNonNegative('MAX_READING_DELTA_LITRES', process.env.MAX_READING_DELTA_LITRES, 1000),
+  },
   mqtt: {
     host: mqttHost,
     port: mqttPort,
@@ -85,6 +178,7 @@ const config = {
     keySecret: process.env.RAZORPAY_KEY_SECRET || '',
     currency: trim(process.env.RAZORPAY_CURRENCY) || 'INR',
     allowLive: toBoolean(process.env.RAZORPAY_ALLOW_LIVE, false),
+    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   },
 };
 
@@ -123,6 +217,14 @@ const integrationStatus = {
     warning: razorpayConfigured
       ? null
       : 'Razorpay is not configured; payment order creation is disabled.',
+    webhookConfigured: Boolean(config.razorpay.webhookSecret),
+  },
+  waterPurchases: {
+    configured: config.entitlement.waterPacks.length > 0,
+    warning:
+      config.entitlement.waterPacks.length > 0
+        ? null
+        : 'WATER_PACKS is blank; additional-water purchases are disabled until the project owner sets pack prices.',
   },
 };
 

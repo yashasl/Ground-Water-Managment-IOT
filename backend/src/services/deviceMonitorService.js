@@ -1,5 +1,6 @@
 const deviceModel = require('../models/deviceModel');
 const pumpCommandModel = require('../models/pumpCommandModel');
+const pumpAuthorizationService = require('./pumpAuthorizationService');
 const { config } = require('../config/env');
 const logger = require('../utils/logger');
 
@@ -35,6 +36,17 @@ const sweep = async () => {
     }
   } catch (error) {
     logger.error('Device offline sweep failed.', { message: error.message });
+  }
+
+  try {
+    const restored = await pumpAuthorizationService.reevaluateAutomaticallyRevokedHouseholds();
+    if (restored.length > 0) {
+      logger.info('Re-authorized pumps after an allowance reset or cleared restriction.', {
+        households: restored.length,
+      });
+    }
+  } catch (error) {
+    logger.error('Allowance reset re-evaluation failed.', { message: error.message });
   } finally {
     running = false;
   }

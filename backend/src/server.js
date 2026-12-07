@@ -17,6 +17,19 @@ const logIntegrationWarnings = () => {
   if (integrationStatus.razorpay.configured && integrationStatus.razorpay.testMode) {
     logger.info('Razorpay is running in TEST mode.');
   }
+  if (!integrationStatus.razorpay.webhookConfigured) {
+    logger.warn('RAZORPAY_WEBHOOK_SECRET is blank; POST /api/payments/webhook will reject every event.');
+  }
+  if (integrationStatus.waterPurchases.warning) {
+    logger.warn(integrationStatus.waterPurchases.warning);
+  }
+  logger.info('Water entitlement policy loaded.', {
+    enforcement: config.entitlement.enforcementEnabled,
+    freeAllowanceLitres: config.entitlement.freeAllowanceLitres,
+    period: config.entitlement.period,
+    timezone: config.entitlement.timezone,
+    packs: config.entitlement.waterPacks.length,
+  });
 };
 
 const start = async () => {

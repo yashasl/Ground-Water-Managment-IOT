@@ -27,6 +27,71 @@ const createReading = async (
   return result.rows[0];
 };
 
+// Latest cumulative meter total for a device, used to derive an interval
+// volume when firmware reports only a cumulative total.
+const getLatestCumulativeByDevice = async (deviceId, { client } = {}) => {
+  const result = await exec(
+    client,
+    `SELECT cumulative_litres, sequence_number, received_at
+     FROM water_readings
+     WHERE device_id = ? AND cumulative_litres IS NOT NULL
+     ORDER BY received_at DESC, rowid DESC
+     LIMIT 1`,
+    [deviceId],
+  );
+  return result.rows[0] || null;
+};
+
+const sumConsumption = async (userId, { startDate, endDate, client } = {}) => {
+  const conditions = ['user_id = ?1'];
+  const values = [userId];
+  if (startDate) {
+    values.push(startDate);
+    conditions.push(`received_at >= ?${values.length}`);
+  }
+  if (endDate) {
+    values.push(endDate);
+    conditions.push(`received_at < ?${values.length}`);
+  }
+  const result = await exec(
+    client,
+    `SELECT COALESCE(SUM(delta_litres), 0) AS litres, COUNT(*) AS readings
+     FROM water_readings
+     WHERE ${conditions.join(' AND ')}`,
+    values,
+  );
+  return { litres: Number(result.rows[0].litres || 0), readings: Number(result.rows[0].readings || 0) };
+};
+
+// Sum of usage above the free allowance across every allowance period.
+// periodFormat is a strftime pattern ('%Y-%m-%d' daily, '%Y-%m' monthly,
+// or a constant for lifetime); offsetModifier shifts UTC received_at into
+// the configured allowance timezone (e.g. '+330 minutes').
+const sumUsageAboveAllowance = async (
+  userId,
+  { freeLitres, periodFormat, offsetModifier, since, client } = {},
+) => {
+  const values = [userId, freeLitres, periodFormat, offsetModifier];
+  let sinceClause = '';
+  if (since) {
+    values.push(since);
+    sinceClause = `AND received_at >= ?${values.length}`;
+  }
+  const result = await exec(
+    client,
+    `SELECT COALESCE(SUM(MAX(0, period_litres - ?2)), 0) AS litres
+     FROM (
+       SELECT strftime(?3, received_at, ?4) AS period_key,
+              SUM(delta_litres) AS period_litres
+       FROM water_readings
+       WHERE user_id = ?1 ${sinceClause}
+       GROUP BY period_key
+     )`,
+    values,
+  );
+  return Number(result.rows[0].litres || 0);
+};
+
 const getReadingsByDevice = async (deviceId, { limit = 100, offset = 0, startDate, endDate } = {}) => {
   const conditions = [];
   const values = [deviceId];
@@ -235,4 +300,7 @@ module.exports = {
   getNetworkMonthlyAggregates,
   getLatestReadingByDevice,
   countReadingsForUserSince,
+  getLatestCumulativeByDevice,
+  sumConsumption,
+  sumUsageAboveAllowance,
 };

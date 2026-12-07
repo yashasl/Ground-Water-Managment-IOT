@@ -94,6 +94,28 @@ const acknowledgeCommand = async (commandId, { acknowledgementStatus, deviceId }
   return result.rows[0] || null;
 };
 
+// Households with at least one device whose most recent command is a revoke
+// for one of the given reasons.
+const listUsersWithLatestRevokeReason = async (reasons) => {
+  if (!reasons.length) {
+    return [];
+  }
+  const placeholders = reasons.map((_, index) => `?${index + 1}`).join(', ');
+  const result = await query(
+    `SELECT DISTINCT d.user_id AS user_id
+     FROM devices d
+     JOIN pump_commands pc ON pc.id = (
+       SELECT latest.id FROM pump_commands latest
+       WHERE latest.device_id = d.id
+       ORDER BY latest.issued_at DESC, latest.rowid DESC
+       LIMIT 1
+     )
+     WHERE pc.authorized = 0 AND pc.reason IN (${placeholders})`,
+    reasons,
+  );
+  return result.rows.map((row) => row.user_id);
+};
+
 const markExpiredCommands = async () => {
   const result = await query(
     `UPDATE pump_commands
@@ -124,6 +146,7 @@ const acknowledgeCommandById = async (id, { acknowledgementStatus } = {}, { clie
 };
 
 module.exports = {
+  listUsersWithLatestRevokeReason,
   createCommand,
   getCommandById,
   getCommandByCommandId,

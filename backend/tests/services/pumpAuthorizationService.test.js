@@ -11,6 +11,11 @@ jest.mock('../../src/models/pumpCommandModel', () => ({
   getLatestCommandByDevice: jest.fn(),
 }));
 
+jest.mock('../../src/services/entitlementService', () => ({
+  EXHAUSTED_REASONS: ['FREE_ALLOWANCE_EXHAUSTED', 'PAID_ENTITLEMENT_EXHAUSTED'],
+  getEntitlement: jest.fn(),
+}));
+
 jest.mock('../../src/services/pumpControlService', () => ({
   authorizePump: jest.fn(),
   revokePump: jest.fn(),
@@ -20,6 +25,7 @@ const deviceModel = require('../../src/models/deviceModel');
 const penaltyModel = require('../../src/models/penaltyModel');
 const pumpCommandModel = require('../../src/models/pumpCommandModel');
 const pumpControlService = require('../../src/services/pumpControlService');
+const entitlementService = require('../../src/services/entitlementService');
 const pumpAuthorizationService = require('../../src/services/pumpAuthorizationService');
 
 const device = {
@@ -29,7 +35,11 @@ const device = {
   pump_state: 'unknown',
 };
 
+const available = { exhausted: false, reason: 'WITHIN_FREE_ALLOWANCE', remainingFreeLitres: 1.5 };
+const exhausted = { exhausted: true, reason: 'FREE_ALLOWANCE_EXHAUSTED', remainingFreeLitres: 0 };
+
 beforeEach(() => {
+  entitlementService.getEntitlement.mockResolvedValue(available);
   deviceModel.getDeviceById.mockResolvedValue(device);
   deviceModel.listDevicesByUser.mockResolvedValue([device]);
   pumpCommandModel.getLatestCommandByDevice.mockResolvedValue(null);
@@ -73,6 +83,14 @@ test('revokes all household devices while any penalty remains unpaid', async () 
 });
 
 test('does not re-restrict a household after a paid penalty when telemetry still exceeds allowance', async () => {
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'current-id',
+    authorized: true,
+    reason: 'PAYMENT_CONFIRMED',
+    acknowledgement_status: 'acknowledged',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
   const result = await pumpAuthorizationService.evaluateAfterTelemetry(device.user_id, {
     excessLitres: 900,
     hasUnpaidPenalty: false,
@@ -195,4 +213,131 @@ test('blocks an administrator authorization while a penalty is unpaid', async ()
   ).rejects.toMatchObject({ code: 'PUMP_RESTRICTED', statusCode: 409 });
 
   expect(pumpControlService.authorizePump).not.toHaveBeenCalled();
+});
+
+// ---- Prepaid water entitlement (CLAUDE.md section 6) -----------------------
+
+test('authorizes a never-commanded device while free water remains', async () => {
+  const result = await pumpAuthorizationService.evaluateAfterTelemetry(device.user_id, {
+    hasUnpaidPenalty: false,
+  });
+
+  expect(pumpControlService.authorizePump).toHaveBeenCalledWith({
+    deviceId: device.id,
+    reason: 'WITHIN_FREE_ALLOWANCE',
+    expiresAt: expect.any(String),
+  });
+  expect(result).toMatchObject({ restricted: false, pumpStatus: 'allowed' });
+});
+
+test('revokes the pump when the free allowance is exhausted', async () => {
+  entitlementService.getEntitlement.mockResolvedValue(exhausted);
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'auth-id',
+    authorized: true,
+    reason: 'WITHIN_FREE_ALLOWANCE',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  const result = await pumpAuthorizationService.evaluateAfterTelemetry(device.user_id, {
+    hasUnpaidPenalty: false,
+  });
+
+  expect(pumpControlService.revokePump).toHaveBeenCalledWith({
+    deviceId: device.id,
+    reason: 'FREE_ALLOWANCE_EXHAUSTED',
+    expiresAt: expect.any(String),
+  });
+  expect(result).toMatchObject({ restricted: true, pumpStatus: 'restricted' });
+});
+
+test('keeps an existing administrative revoke instead of overwriting its reason', async () => {
+  entitlementService.getEntitlement.mockResolvedValue(exhausted);
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'admin-revoke',
+    authorized: false,
+    reason: 'Pump revoked by administrator.',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  const result = await pumpAuthorizationService.evaluateAfterTelemetry(device.user_id, {
+    hasUnpaidPenalty: false,
+  });
+
+  expect(pumpControlService.revokePump).not.toHaveBeenCalled();
+  expect(result.commands[0]).toMatchObject({ skipped: true });
+});
+
+test('a water purchase lifts an entitlement revoke but never an administrative revoke', async () => {
+  penaltyModel.countUnpaidPenalties.mockResolvedValue({ total: 0, amount: 0 });
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'exhausted-revoke',
+    authorized: false,
+    reason: 'FREE_ALLOWANCE_EXHAUSTED',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  await pumpAuthorizationService.evaluateAfterWaterPurchase(device.user_id);
+  expect(pumpControlService.authorizePump).toHaveBeenCalledWith(
+    expect.objectContaining({ reason: 'WATER_PURCHASE_CONFIRMED' }),
+  );
+
+  pumpControlService.authorizePump.mockClear();
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'admin-revoke',
+    authorized: false,
+    reason: 'Pump revoked by administrator.',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  await pumpAuthorizationService.evaluateAfterWaterPurchase(device.user_id);
+  expect(pumpControlService.authorizePump).not.toHaveBeenCalled();
+});
+
+test('a water purchase does not lift an unpaid-penalty restriction', async () => {
+  penaltyModel.countUnpaidPenalties.mockResolvedValue({ total: 1, amount: 70 });
+
+  const result = await pumpAuthorizationService.evaluateAfterWaterPurchase(device.user_id);
+
+  expect(result).toMatchObject({ restricted: true });
+  expect(pumpControlService.authorizePump).not.toHaveBeenCalled();
+});
+
+test('blocks an administrator authorization while the entitlement is exhausted', async () => {
+  entitlementService.getEntitlement.mockResolvedValue(exhausted);
+
+  await expect(
+    pumpAuthorizationService.authorizeDevicePump({ deviceId: device.id, reason: 'ADMIN_OVERRIDE' }),
+  ).rejects.toMatchObject({ code: 'PUMP_RESTRICTED', statusCode: 409 });
+});
+
+test('a penalty payment while water is exhausted keeps an administrative revoke', async () => {
+  entitlementService.getEntitlement.mockResolvedValue(exhausted);
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'admin-revoke',
+    authorized: false,
+    reason: 'Pump revoked by administrator.',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  const result = await pumpAuthorizationService.evaluateAfterPayment(device.user_id);
+
+  expect(result).toMatchObject({ restricted: true, reason: 'FREE_ALLOWANCE_EXHAUSTED' });
+  expect(pumpControlService.revokePump).not.toHaveBeenCalled();
+  expect(result.commands[0]).toMatchObject({ skipped: true, command: { id: 'admin-revoke' } });
+});
+
+test('a stale penalty revoke is lifted once the penalty is cleared and water is available', async () => {
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'penalty-revoke',
+    authorized: false,
+    reason: 'OUTSTANDING_PENALTY',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  await pumpAuthorizationService.evaluateAfterWaterPurchase(device.user_id);
+
+  expect(pumpControlService.authorizePump).toHaveBeenCalledWith(
+    expect.objectContaining({ reason: 'WATER_PURCHASE_CONFIRMED' }),
+  );
 });

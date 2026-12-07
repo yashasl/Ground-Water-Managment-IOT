@@ -18,3 +18,13 @@ process.env.MQTT_TOPIC_PREFIX = 'groundwater';
 process.env.MQTT_QOS = '1';
 process.env.PUMP_COMMAND_TTL_SECONDS = '604800';
 process.env.DEVICE_OFFLINE_THRESHOLD_SECONDS = '300';
+// Prepaid entitlement settings are pinned so a developer's backend/.env
+// (for example ENTITLEMENT_TRACKING_START) cannot change test results.
+process.env.RAZORPAY_WEBHOOK_SECRET = '';
+process.env.FREE_ALLOWANCE_LITRES = '2';
+process.env.ALLOWANCE_PERIOD = 'daily';
+process.env.ALLOWANCE_TIMEZONE = 'Asia/Kolkata';
+process.env.ENTITLEMENT_ENFORCEMENT = 'true';
+process.env.ENTITLEMENT_TRACKING_START = '';
+process.env.WATER_PACKS = '';
+process.env.MAX_READING_DELTA_LITRES = '1000';

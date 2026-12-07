@@ -1,4 +1,5 @@
 const waterService = require('../services/waterService');
+const entitlementService = require('../services/entitlementService');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
 
@@ -34,7 +35,13 @@ const listReadings = asyncHandler(async (req, res) => {
   return sendSuccess(res, { message: 'Water readings.', data: { readings } });
 });
 
+const getEntitlement = asyncHandler(async (req, res) => {
+  const entitlement = await entitlementService.getEntitlement(req.user.id);
+  return sendSuccess(res, { message: 'Water entitlement.', data: { entitlement } });
+});
+
 module.exports = {
+  getEntitlement,
   ingestReading,
   getSummary,
   getHistory,

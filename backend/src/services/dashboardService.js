@@ -2,6 +2,7 @@ const waterService = require('./waterService');
 const deviceService = require('./deviceService');
 const paymentService = require('./paymentService');
 const pumpAuthorizationService = require('./pumpAuthorizationService');
+const entitlementService = require('./entitlementService');
 
 const formatDateTime = (value) => {
   if (!value) {
@@ -37,8 +38,29 @@ const fillLastDays = (rows, days = 14) => {
   return output;
 };
 
-const buildAlerts = ({ currentUsage, device, outstandingPenalty, paymentSummary }) => {
+const buildAlerts = ({ currentUsage, device, outstandingPenalty, paymentSummary, entitlement }) => {
   const alerts = [];
+
+  if (entitlement?.exhausted) {
+    alerts.push({
+      id: 'entitlement-exhausted',
+      type: 'danger',
+      title:
+        entitlement.reason === 'PAID_ENTITLEMENT_EXHAUSTED'
+          ? 'Purchased water used up'
+          : `Free ${entitlement.freeAllowanceLitres} L allowance used up`,
+      message: 'Water delivery is stopped. Buy additional water from the payments page to resume.',
+    });
+  } else if (entitlement && entitlement.enforcementEnabled && entitlement.remainingPaidLitres <= 0
+    && entitlement.freeAllowanceLitres > 0
+    && entitlement.remainingFreeLitres / entitlement.freeAllowanceLitres <= 0.25) {
+    alerts.push({
+      id: 'entitlement-low',
+      type: 'warning',
+      title: `Only ${entitlement.remainingFreeLitres} L of free water left`,
+      message: 'Delivery stops when the free allowance is used up unless additional water is purchased.',
+    });
+  }
 
   if (!device.linked) {
     alerts.push({
@@ -96,7 +118,7 @@ const buildAlerts = ({ currentUsage, device, outstandingPenalty, paymentSummary 
 
 const getUserDashboard = async (userId) => {
   const now = new Date();
-  const [currentUsage, history, device, outstandingPenalty, paymentSummary, pump] = await Promise.all([
+  const [currentUsage, history, device, outstandingPenalty, paymentSummary, pump, entitlement] = await Promise.all([
     waterService.getSummary(userId, {
       month: now.getMonth() + 1,
       year: now.getFullYear(),
@@ -106,6 +128,7 @@ const getUserDashboard = async (userId) => {
     paymentService.getOutstandingPenalty(userId),
     paymentService.getPaymentSummary(userId),
     pumpAuthorizationService.getPumpStatusForUser(userId),
+    entitlementService.getEntitlement(userId),
   ]);
 
   const deviceById = new Map();
@@ -175,11 +198,13 @@ const getUserDashboard = async (userId) => {
     device: primaryDevice,
     paymentSummary,
     pump,
+    entitlement,
     alerts: buildAlerts({
       currentUsage,
       device: primaryDevice,
       outstandingPenalty: outstanding,
       paymentSummary,
+      entitlement,
     }),
   };
 };
