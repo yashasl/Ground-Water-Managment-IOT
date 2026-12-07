@@ -70,7 +70,8 @@ const validateTelemetryPayload = (payload, topicDeviceIdentifier) => {
     throw new AppError('Telemetry sequence number must be a non-negative integer.', 400, 'INVALID_TELEMETRY');
   }
 
-  let eventId = payload.eventId || payload.event_id;
+  // `readingId` is what the current ESP32 firmware sends.
+  let eventId = payload.eventId || payload.event_id || payload.readingId || payload.reading_id;
   if (!eventId) {
     if (sequenceNumber === undefined) {
       throw new AppError('Telemetry event ID or sequence number is required.', 400, 'INVALID_TELEMETRY');
@@ -179,19 +180,38 @@ const handleStatus = async (topicDeviceIdentifier, payload) => {
   }
 
   const connectionStatus = payload.status || payload.connectionStatus || payload.connection_status;
-  const rawConnectionStatus = connectionStatus === undefined ? 'online' : String(connectionStatus).toLowerCase();
+  let rawConnectionStatus = connectionStatus === undefined ? 'online' : String(connectionStatus).toLowerCase();
+
+  // The current ESP32 firmware reports its relay lock state in `status`
+  // ("locked"/"unlocked"). A device that sends either is online.
+  const LOCK_WORDS = { locked: 'restricted', unlocked: 'allowed' };
+  const lockPumpState = LOCK_WORDS[rawConnectionStatus];
+  if (lockPumpState) {
+    rawConnectionStatus = 'online';
+  }
+
   if (!['online', 'offline', 'unknown'].includes(rawConnectionStatus)) {
     throw new AppError(
-      'Status connection value must be online, offline, or unknown.',
+      'Status connection value must be online, offline, unknown, locked, or unlocked.',
       400,
       'INVALID_DEVICE_STATUS',
     );
   }
 
   const rawPumpState = payload.pumpState ?? payload.pump_state ?? payload.pump;
-  const pumpState = normalizePumpState(rawPumpState);
+  let pumpState = normalizePumpState(rawPumpState);
   if (rawPumpState !== undefined && pumpState === undefined) {
     throw new AppError('Status pump value is invalid.', 400, 'INVALID_DEVICE_STATUS');
+  }
+
+  // Firmware field `pumpOn` (boolean) is used when no pumpState is given;
+  // it is more specific than the lock word, so it wins over it.
+  if (rawPumpState === undefined) {
+    if (typeof payload.pumpOn === 'boolean') {
+      pumpState = payload.pumpOn ? 'allowed' : 'restricted';
+    } else if (lockPumpState) {
+      pumpState = lockPumpState;
+    }
   }
 
   const firmwareVersion = payload.firmwareVersion || payload.firmware_version || payload.firmware;
@@ -279,11 +299,20 @@ const handleAck = async (topicDeviceIdentifier, payload) => {
   return { accepted: true, command };
 };
 
-const handleMessage = async (topic, payload) => {
+const handleMessage = async (topic, payload, { retain = false } = {}) => {
   const parsedTopic = topicParts(topic);
   if (!parsedTopic) {
     logger.warn('Ignored MQTT message on an unsupported topic.', { topic });
     return null;
+  }
+
+  // A retained status/ack is replayed by the broker on every (re)subscribe,
+  // so it describes some earlier moment and would overwrite the live device
+  // state. Devices must publish status and acks with retain=false. Retained
+  // telemetry is still processed: event IDs make a replay harmless.
+  if (retain && parsedTopic.channel !== 'telemetry') {
+    logger.warn('Ignored a retained MQTT status/ack message (stale replay). Publish with retain=false.', { topic });
+    return { accepted: false, reason: 'RETAINED_MESSAGE_IGNORED' };
   }
 
   if (parsedTopic.channel === 'telemetry') {

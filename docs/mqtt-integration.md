@@ -300,6 +300,13 @@ firmware owner.
   acknowledgement (`acknowledged`/`failed`). A status with `status: "online"`
   makes the backend evaluate pump access. This is how a new device that boots
   with the pump OFF receives its first authorization.
+- Current ESP32 firmware fields are also accepted:
+  - telemetry `readingId` is used as the unique event ID (deduplication);
+    `flowRate` and `uptimeMs` are ignored;
+  - status `"status": "locked"` / `"unlocked"` means the device is online with
+    the pump restricted / allowed;
+  - status `"pumpOn": true|false` sets the observed pump state and takes
+    precedence over the lock word.
 - Pump commands carry `reason` values `WITHIN_FREE_ALLOWANCE`,
   `PAID_ENTITLEMENT_AVAILABLE`, `WATER_PURCHASE_CONFIRMED`,
   `FREE_ALLOWANCE_EXHAUSTED`, `PAID_ENTITLEMENT_EXHAUSTED`, plus the existing

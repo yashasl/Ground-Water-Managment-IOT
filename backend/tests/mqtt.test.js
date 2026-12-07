@@ -283,3 +283,87 @@ test('maps acknowledged=false to a failed acknowledgement', async () => {
   });
   expect(pumpAuthorizationService.evaluateAfterTelemetry).not.toHaveBeenCalled();
 });
+
+test('ignores retained status and ack messages because they are stale broker replays', async () => {
+  const status = await telemetryService.handleMessage(
+    'groundwater/GW-ESP32-001/status',
+    { status: 'online', pumpState: 'off' },
+    { retain: true },
+  );
+  const ack = await telemetryService.handleMessage(
+    'groundwater/GW-ESP32-001/ack',
+    { commandId: 'pump_command_1', status: 'acknowledged' },
+    { retain: true },
+  );
+
+  expect(status).toEqual({ accepted: false, reason: 'RETAINED_MESSAGE_IGNORED' });
+  expect(ack).toEqual({ accepted: false, reason: 'RETAINED_MESSAGE_IGNORED' });
+  expect(deviceModel.updateDeviceStatus).not.toHaveBeenCalled();
+  expect(pumpControlService.acknowledgeCommand).not.toHaveBeenCalled();
+});
+
+test('still processes retained telemetry (event IDs make replays harmless)', async () => {
+  const result = await telemetryService.handleMessage(
+    'groundwater/GW-ESP32-001/telemetry',
+    { deviceId: 'GW-ESP32-001', eventId: 'evt-retained', deltaLitres: 1 },
+    { retain: true },
+  );
+  expect(result).toMatchObject({ accepted: true });
+});
+
+// ---- Real ESP32 firmware payloads (captured from GW001 on 2026-12-07) -------
+
+test('accepts the firmware telemetry shape and uses readingId as the event ID', () => {
+  const telemetry = telemetryService.validateTelemetryPayload(
+    {
+      deviceId: 'GW001',
+      readingId: 'GW001-5ecb49a29801e485-00000018',
+      deltaLitres: 0.035555555555555556,
+      totalLitres: 14.5088888888889,
+      flowRate: 0,
+      uptimeMs: 1548870,
+    },
+    'GW001',
+  );
+
+  expect(telemetry).toMatchObject({
+    deviceIdentifier: 'GW001',
+    eventId: 'GW001-5ecb49a29801e485-00000018',
+    deltaLitres: 0.035555555555555556,
+    cumulativeLitres: 14.5088888888889,
+  });
+});
+
+test('maps firmware status "locked" + pumpOn=false to online and restricted', async () => {
+  const result = await telemetryService.handleStatus('GW-ESP32-001', {
+    deviceId: 'GW-ESP32-001',
+    status: 'locked',
+    pumpOn: false,
+    uptimeMs: 1545663,
+  });
+
+  expect(result).toEqual({ accepted: true, deviceId: device.id });
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledWith(
+    device.id,
+    expect.objectContaining({ connectionStatus: 'online', pumpState: 'restricted' }),
+  );
+  expect(pumpAuthorizationService.evaluateAfterTelemetry).toHaveBeenCalledWith(device.user_id);
+});
+
+test('maps firmware status "unlocked" + pumpOn=true to online and allowed', async () => {
+  await telemetryService.handleStatus('GW-ESP32-001', { status: 'unlocked', pumpOn: true });
+
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledWith(
+    device.id,
+    expect.objectContaining({ connectionStatus: 'online', pumpState: 'allowed' }),
+  );
+});
+
+test('pumpOn wins over the lock word when both are sent', async () => {
+  await telemetryService.handleStatus('GW-ESP32-001', { status: 'locked', pumpOn: true });
+
+  expect(deviceModel.updateDeviceStatus).toHaveBeenCalledWith(
+    device.id,
+    expect.objectContaining({ connectionStatus: 'online', pumpState: 'allowed' }),
+  );
+});

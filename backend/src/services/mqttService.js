@@ -1,6 +1,7 @@
 const mqtt = require('mqtt');
 const mqttConfig = require('../config/mqtt');
 const logger = require('../utils/logger');
+const AppError = require('../utils/AppError');
 
 let client = null;
 let connected = false;
@@ -24,7 +25,7 @@ const topicMatches = (pattern, topic) => {
   return new RegExp(`^${escaped}$`).test(topic);
 };
 
-const handleMessage = (topic, buffer) => {
+const handleMessage = (topic, buffer, packet) => {
   if (!messageHandler) {
     return;
   }
@@ -37,7 +38,12 @@ const handleMessage = (topic, buffer) => {
     return;
   }
 
-  Promise.resolve(messageHandler(topic, payload)).catch((error) => {
+  Promise.resolve(messageHandler(topic, payload, { retain: Boolean(packet?.retain) })).catch((error) => {
+    // A payload the backend refuses (bad field, unknown value) is not a crash.
+    if (error instanceof AppError && error.statusCode < 500) {
+      logger.warn('MQTT message rejected.', { topic, code: error.code, message: error.message });
+      return;
+    }
     logger.error('MQTT message handler failed.', { topic, message: error.message, stack: error.stack });
   });
 };
