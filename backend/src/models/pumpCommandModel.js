@@ -38,7 +38,7 @@ const getLatestCommandByDevice = async (deviceId, { client } = {}) => {
     `SELECT ${COLUMNS}
      FROM pump_commands
      WHERE device_id = ?
-     ORDER BY issued_at DESC
+     ORDER BY issued_at DESC, rowid DESC
      LIMIT 1`,
     [deviceId],
   );
