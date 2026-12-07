@@ -39,3 +39,10 @@ export const getUsageTone = (percentage) => {
 
   return 'success';
 };
+
+// Entitlement volumes are small (the free allowance is 2 L), so keep 2 decimals.
+export const formatPreciseLitres = (value) => {
+  const amount = Number(value) || 0;
+
+  return `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(amount)} L`;
+};

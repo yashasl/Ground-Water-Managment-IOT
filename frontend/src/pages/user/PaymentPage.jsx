@@ -14,7 +14,9 @@ import StatCard from '../../components/common/StatCard';
 import Loader from '../../components/common/Loader';
 import PaymentCard from '../../components/payment/PaymentCard';
 import PaymentHistory from '../../components/payment/PaymentHistory';
+import WaterPurchaseCard from '../../components/payment/WaterPurchaseCard';
 import paymentService from '../../services/paymentService';
+import waterPurchaseService from '../../services/waterPurchaseService';
 import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getRazorpayKeyId, loadRazorpayCheckout } from '../../utils/razorpay';
@@ -38,6 +40,8 @@ const PaymentPage = () => {
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState(null);
+  const [waterOptions, setWaterOptions] = useState(null);
+  const [buyingPackId, setBuyingPackId] = useState(null);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -46,13 +50,15 @@ const PaymentPage = () => {
     setError('');
 
     try {
-      const [penaltyResult, historyResult, summaryResult, configResult] = await Promise.all([
+      const [penaltyResult, historyResult, summaryResult, configResult, waterOptionsResult] = await Promise.all([
         paymentService.getOutstandingPenalty(),
         paymentService.getHistory(),
         paymentService.getSummary(),
         paymentService.getConfig(),
+        waterPurchaseService.getOptions(),
       ]);
 
+      setWaterOptions(waterOptionsResult);
       setPenalty(penaltyResult);
       setPayments(historyResult);
       setSummary(summaryResult || emptySummary);
@@ -195,6 +201,92 @@ const PaymentPage = () => {
     }
   };
 
+  const handleBuyWater = async (pack) => {
+    if (buyingPackId) {
+      return;
+    }
+
+    const keyId = getRazorpayKeyId();
+    if (!keyId || (waterOptions?.keyId && waterOptions.keyId !== keyId)) {
+      setMessage({
+        type: 'danger',
+        title: 'Razorpay key is missing or mismatched',
+        text: 'Set VITE_RAZORPAY_KEY_ID in frontend/.env to the same public key ID as the backend, then restart Vite.',
+      });
+      return;
+    }
+
+    setBuyingPackId(pack.id);
+    setMessage(null);
+
+    try {
+      const orderData = await waterPurchaseService.createOrder(pack.id);
+      const RazorpayCheckout = await loadRazorpayCheckout();
+      const order = orderData.order;
+
+      const checkout = new RazorpayCheckout({
+        key: keyId,
+        amount: Number(order.amount),
+        currency: order.currency || 'INR',
+        name: 'Groundwater Management',
+        description: `Additional water: ${orderData.pack?.label || pack.label}`,
+        order_id: order.id,
+        prefill: { name: user?.name || '', email: user?.email || '' },
+        theme: { color: '#1474c4' },
+        handler: async (response) => {
+          try {
+            const result = await waterPurchaseService.verifyPurchase({
+              orderId: response.razorpay_order_id,
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+            });
+            const stillRestricted = result?.pump?.restricted;
+            setMessage({
+              type: 'success',
+              title: 'Payment verified',
+              text: stillRestricted
+                ? `${result.purchase?.litres ?? pack.litres} L credited, but the pump stays restricted because of another restriction (for example an unpaid penalty or an administrator stop).`
+                : `${result.purchase?.litres ?? pack.litres} L credited. The backend has sent a time-limited pump authorization; it takes effect when the meter acknowledges it.`,
+            });
+          } catch (verificationError) {
+            setMessage({
+              type: 'danger',
+              title: 'Payment verification failed',
+              text:
+                verificationError.response?.data?.message ||
+                verificationError.message ||
+                'The payment could not be verified, so no water was credited. If money was debited, do not pay again: ask the administrator to check the Razorpay dashboard.',
+            });
+          } finally {
+            setBuyingPackId(null);
+            await loadData({ silent: true });
+          }
+        },
+        modal: {
+          ondismiss: () => setBuyingPackId(null),
+        },
+      });
+
+      checkout.on('payment.failed', (response) => {
+        setBuyingPackId(null);
+        setMessage({
+          type: 'danger',
+          title: 'Razorpay payment failed',
+          text: response.error?.description || 'The checkout failed. No water was credited.',
+        });
+      });
+
+      checkout.open();
+    } catch (checkoutError) {
+      setBuyingPackId(null);
+      setMessage({
+        type: 'danger',
+        title: 'Unable to start checkout',
+        text: checkoutError.response?.data?.message || checkoutError.message || 'Razorpay Checkout could not be opened.',
+      });
+    }
+  };
+
   if (loading) {
     return (
       <div className="page">
@@ -259,6 +351,8 @@ const PaymentPage = () => {
           </div>
         </div>
       ) : null}
+
+      <WaterPurchaseCard options={waterOptions} onBuy={handleBuyWater} buyingPackId={buyingPackId} />
 
       <section className="stats-grid">
         <StatCard

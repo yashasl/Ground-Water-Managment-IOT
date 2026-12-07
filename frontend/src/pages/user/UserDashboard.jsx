@@ -21,7 +21,7 @@ import WaterUsageCard from '../../components/dashboard/WaterUsageCard';
 import ConsumptionChart from '../../components/charts/ConsumptionChart';
 import dashboardService from '../../services/dashboardService';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { formatLitres } from '../../utils/formatWater';
+import { formatLitres, formatPreciseLitres } from '../../utils/formatWater';
 
 const UserDashboard = () => {
   const [data, setData] = useState(null);
@@ -90,8 +90,9 @@ const UserDashboard = () => {
     );
   }
 
-  const { currentUsage, dailyUsage, weeklyUsage, monthlyUsage, recentReadings, outstandingPenalty, device, alerts, paymentSummary } =
+  const { currentUsage, dailyUsage, weeklyUsage, monthlyUsage, recentReadings, outstandingPenalty, device, alerts, paymentSummary, entitlement } =
     data;
+  const periodText = entitlement?.period === 'daily' ? 'today' : entitlement?.period === 'monthly' ? 'this month' : 'in total';
   const pumpStatus = device.pumpStatus || 'unknown';
   const pumpLabel = pumpStatus === 'restricted' ? 'Restricted' : pumpStatus === 'allowed' ? 'Allowed' : pumpStatus === 'unlinked' ? 'Unlinked' : 'Unknown';
   const pumpTone = pumpStatus === 'restricted' ? 'red' : pumpStatus === 'allowed' ? 'green' : 'amber';
@@ -115,6 +116,55 @@ const UserDashboard = () => {
           <ThresholdAlert key={alert.id} alert={alert} />
         ))}
       </div>
+
+      {entitlement ? (
+        <section className="stats-grid">
+          <StatCard
+            label={`Used ${periodText}`}
+            value={formatPreciseLitres(entitlement.consumedLitres)}
+            hint={`Free allowance ${formatPreciseLitres(entitlement.freeAllowanceLitres)} ${periodText}`}
+            icon={Droplets}
+            tone="blue"
+          />
+          <StatCard
+            label="Free water left"
+            value={formatPreciseLitres(entitlement.remainingFreeLitres)}
+            hint={entitlement.resetsAt ? `Resets ${new Date(entitlement.resetsAt).toLocaleString('en-IN')}` : 'Does not reset'}
+            icon={Gauge}
+            tone={entitlement.remainingFreeLitres > 0 ? 'teal' : 'red'}
+          />
+          <StatCard
+            label="Purchased water left"
+            value={formatPreciseLitres(entitlement.remainingPaidLitres)}
+            hint={`${formatPreciseLitres(entitlement.purchasedLitres)} purchased in total`}
+            icon={CreditCard}
+            tone="amber"
+          />
+          <StatCard
+            label="Total available"
+            value={formatPreciseLitres(entitlement.totalAvailableLitres)}
+            hint={entitlement.exhausted ? 'Water delivery stopped' : 'Water delivery allowed'}
+            icon={Waves}
+            tone={entitlement.exhausted ? 'red' : 'green'}
+            trend={entitlement.exhausted ? 'Buy water' : undefined}
+          />
+        </section>
+      ) : null}
+
+      {entitlement?.exhausted ? (
+        <div className="alert alert-danger" role="status">
+          <span className="alert-icon">
+            <AlertTriangle size={19} />
+          </span>
+          <div>
+            <strong>Your water allowance is used up</strong>
+            <p>
+              <Link to="/payments">Buy additional water</Link> to resume delivery. The pump restarts only after the
+              backend verifies the payment and the meter acknowledges the new authorization.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <section className="stats-grid">
         <StatCard

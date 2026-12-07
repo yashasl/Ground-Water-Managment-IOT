@@ -296,7 +296,28 @@ export const reportData = {
   },
 };
 
+// Demo-only entitlement figures (VITE_DEMO_MODE=true). Real values come from
+// GET /api/water/entitlement.
+export const entitlement = {
+  period: 'daily',
+  periodKey: 'demo',
+  resetsAt: null,
+  enforcementEnabled: true,
+  freeAllowanceLitres: 2,
+  consumedLitres: 1.4,
+  freeUsedLitres: 1.4,
+  remainingFreeLitres: 0.6,
+  purchasedLitres: 0,
+  paidUsedLitres: 0,
+  remainingPaidLitres: 0,
+  overdrawnLitres: 0,
+  totalAvailableLitres: 0.6,
+  exhausted: false,
+  reason: 'WITHIN_FREE_ALLOWANCE',
+};
+
 export const userDashboard = {
+  entitlement,
   currentUsage,
   dailyUsage,
   weeklyUsage,
