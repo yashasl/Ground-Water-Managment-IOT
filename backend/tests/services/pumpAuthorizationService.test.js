@@ -12,7 +12,7 @@ jest.mock('../../src/models/pumpCommandModel', () => ({
 }));
 
 jest.mock('../../src/services/entitlementService', () => ({
-  EXHAUSTED_REASONS: ['FREE_ALLOWANCE_EXHAUSTED', 'PAID_ENTITLEMENT_EXHAUSTED'],
+  EXHAUSTED_REASONS: ['FREE_ALLOWANCE_EXHAUSTED', 'TOTAL_WATER_BALANCE_EXHAUSTED', 'PAID_ENTITLEMENT_EXHAUSTED'],
   getEntitlement: jest.fn(),
 }));
 
@@ -339,5 +339,36 @@ test('a stale penalty revoke is lifted once the penalty is cleared and water is 
 
   expect(pumpControlService.authorizePump).toHaveBeenCalledWith(
     expect.objectContaining({ reason: 'WATER_PURCHASE_CONFIRMED' }),
+  );
+});
+
+test('a legacy PAID_ENTITLEMENT_EXHAUSTED revoke is still lifted once water is available', async () => {
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'legacy-revoke',
+    authorized: false,
+    reason: 'PAID_ENTITLEMENT_EXHAUSTED',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  await pumpAuthorizationService.evaluateAfterWaterPurchase(device.user_id);
+
+  expect(pumpControlService.authorizePump).toHaveBeenCalledWith(
+    expect.objectContaining({ reason: 'WATER_PURCHASE_CONFIRMED' }),
+  );
+});
+
+test('revokes with TOTAL_WATER_BALANCE_EXHAUSTED once purchased water is also used up', async () => {
+  entitlementService.getEntitlement.mockResolvedValue({ exhausted: true, reason: 'TOTAL_WATER_BALANCE_EXHAUSTED' });
+  pumpCommandModel.getLatestCommandByDevice.mockResolvedValue({
+    id: 'grant',
+    authorized: true,
+    reason: 'WATER_PURCHASE_CONFIRMED',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+  await pumpAuthorizationService.evaluateAfterTelemetry(device.user_id, { hasUnpaidPenalty: false });
+
+  expect(pumpControlService.revokePump).toHaveBeenCalledWith(
+    expect.objectContaining({ reason: 'TOTAL_WATER_BALANCE_EXHAUSTED' }),
   );
 });

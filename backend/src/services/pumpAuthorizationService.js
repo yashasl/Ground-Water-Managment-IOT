@@ -13,8 +13,10 @@ const RESTRICTION_MESSAGES = {
   OUTSTANDING_PENALTY: 'The pump cannot be authorized while this household has an outstanding penalty.',
   FREE_ALLOWANCE_EXHAUSTED:
     'The pump cannot be authorized: the free water allowance is used up and no additional water has been purchased.',
+  TOTAL_WATER_BALANCE_EXHAUSTED:
+    'The pump cannot be authorized: the total water balance (free + purchased) is 0 litres.',
   PAID_ENTITLEMENT_EXHAUSTED:
-    'The pump cannot be authorized: the free allowance and all purchased water are used up.',
+    'The pump cannot be authorized: the total water balance (free + purchased) is 0 litres.',
 };
 
 // Restrictions, in priority order: an unpaid penalty, then an exhausted water

@@ -277,9 +277,9 @@ describe('2-litre free allowance, purchase and pump authorization', () => {
     expect(await entitlement()).toMatchObject({
       remainingPaidLitres: 0,
       exhausted: true,
-      reason: 'PAID_ENTITLEMENT_EXHAUSTED',
+      reason: 'TOTAL_WATER_BALANCE_EXHAUSTED',
     });
-    expect(lastCommand()).toMatchObject({ authorized: false, reason: 'PAID_ENTITLEMENT_EXHAUSTED' });
+    expect(lastCommand()).toMatchObject({ authorized: false, reason: 'TOTAL_WATER_BALANCE_EXHAUSTED' });
     // Consumption is never reset by a payment.
     expect((await entitlement()).consumedLitres).toBe(7);
   });

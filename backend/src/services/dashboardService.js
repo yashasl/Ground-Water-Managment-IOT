@@ -45,11 +45,16 @@ const buildAlerts = ({ currentUsage, device, outstandingPenalty, paymentSummary,
     alerts.push({
       id: 'entitlement-exhausted',
       type: 'danger',
-      title:
-        entitlement.reason === 'PAID_ENTITLEMENT_EXHAUSTED'
-          ? 'Purchased water used up'
-          : `Free ${entitlement.freeAllowanceLitres} L allowance used up`,
-      message: 'Water delivery is stopped. Buy additional water from the payments page to resume.',
+      title: 'Your water balance is 0 litres.',
+      message: 'Purchase additional water to continue.',
+      reason: entitlement.reason,
+    });
+  } else if (entitlement && entitlement.enforcementEnabled && entitlement.remainingFreeLitres <= 0 && entitlement.remainingPaidLitres > 0) {
+    alerts.push({
+      id: 'free-allowance-used',
+      type: 'warning',
+      title: `Free ${entitlement.freeAllowanceLitres} L allowance used up`,
+      message: `Now using purchased water: ${entitlement.remainingPaidLitres} L left.`,
     });
   } else if (entitlement && entitlement.enforcementEnabled && entitlement.remainingPaidLitres <= 0
     && entitlement.freeAllowanceLitres > 0

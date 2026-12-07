@@ -9,7 +9,12 @@ const { config } = require('../config/env');
 // Free allowance resets every period (ALLOWANCE_PERIOD). Purchased litres are a
 // balance that does not expire. Payments never reset consumption.
 
-const EXHAUSTED_REASONS = ['FREE_ALLOWANCE_EXHAUSTED', 'PAID_ENTITLEMENT_EXHAUSTED'];
+// Pump-block reasons issued when no water is available. FREE_ALLOWANCE_EXHAUSTED
+// is used when the household has never bought water; TOTAL_WATER_BALANCE_EXHAUSTED
+// when free and purchased water are both used up. PAID_ENTITLEMENT_EXHAUSTED is
+// the earlier name of the latter, kept so existing command rows are still
+// recognised (and lifted) after the rename.
+const EXHAUSTED_REASONS = ['FREE_ALLOWANCE_EXHAUSTED', 'TOTAL_WATER_BALANCE_EXHAUSTED', 'PAID_ENTITLEMENT_EXHAUSTED'];
 const EPSILON = 1e-9;
 
 const round = (value) => Math.round(Number(value || 0) * 1000) / 1000;
@@ -102,7 +107,7 @@ const getEntitlement = async (userId, { client, now = new Date(), policy = confi
 
   let reason;
   if (exhausted) {
-    reason = purchasedLitres > 0 ? 'PAID_ENTITLEMENT_EXHAUSTED' : 'FREE_ALLOWANCE_EXHAUSTED';
+    reason = purchasedLitres > 0 ? 'TOTAL_WATER_BALANCE_EXHAUSTED' : 'FREE_ALLOWANCE_EXHAUSTED';
   } else if (remainingFreeLitres > EPSILON) {
     reason = 'WITHIN_FREE_ALLOWANCE';
   } else {
